@@ -1,1 +1,2717 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>藥學島 Pharmacy Archipelago｜Pharmacy Exam Adventure</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter + Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <!-- Three.js r128 & OrbitControls (jsDelivr CDN) -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    :root {
+      --deep-sea: #397F91;
+      --ocean-teal: #65B8B3;
+      --shallow-sea: #A5DCD2;
+      --water-hl: #D7F2E9;
+      --grass: #8FCB83;
+      --deep-grass: #5D9E69;
+      --sand: #E9D6AA;
+      --rock: #89969A;
+      --cloud: #F5F8F4;
+      --pharm-blue: #79A9D6;
+      --pharm-purple: #A99AD1;
+      --warn-orange: #F2A36F;
+      --gold: #E9BF65;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0;
+      width: 100%; height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: linear-gradient(180deg, #D7F2E9 0%, #65B8B3 45%, #397F91 100%);
+      color: #1e293b;
+      user-select: none;
+    }
+    #canvas-wrap {
+      position: fixed; inset: 0; z-index: 0;
+      touch-action: none;
+    }
+    #labels-layer {
+      position: fixed; inset: 0; z-index: 5;
+      pointer-events: none; overflow: hidden;
+    }
+    .glass {
+      background: rgba(245, 248, 244, 0.80);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      box-shadow: 0 10px 30px rgba(24, 62, 74, 0.14);
+    }
+    .glass-dark {
+      background: rgba(31, 69, 80, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(215, 242, 233, 0.25);
+      color: #F5F8F4;
+      box-shadow: 0 8px 24px rgba(15, 42, 50, 0.25);
+    }
+    .island-label {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      pointer-events: auto;
+      cursor: pointer;
+      transition: transform 0.18s ease, opacity 0.25s ease;
+      white-space: nowrap;
+      border-radius: 14px;
+      padding: 5px 10px;
+      background: rgba(255, 255, 255, 0.86);
+      backdrop-filter: blur(10px);
+      border: 1.5px solid rgba(255,255,255,0.9);
+      box-shadow: 0 6px 16px rgba(32, 74, 88, 0.18);
+      font-size: 11px;
+      line-height: 1.25;
+      color: #1e293b;
+    }
+    .island-label:hover {
+      transform: translate(-50%, -112%) scale(1.06);
+      z-index: 20;
+    }
+    .island-label.locked {
+      background: rgba(226, 232, 240, 0.82);
+      color: #475569;
+    }
+    .island-label.plaza {
+      background: rgba(255, 251, 235, 0.92);
+      border-color: #E9BF65;
+    }
+    .cluster-tag {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #F5F8F4;
+      background: rgba(57, 127, 145, 0.62);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255,255,255,0.35);
+      white-space: nowrap;
+    }
+    /* Custom scrollbar */
+    .scroll-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scroll-thin::-webkit-scrollbar-thumb { background: rgba(57, 127, 145, 0.35); border-radius: 999px; }
+    .scroll-thin::-webkit-scrollbar-track { background: transparent; }
 
+    /* Loading screen */
+    #loading-screen {
+      position: fixed; inset: 0; z-index: 100;
+      background: radial-gradient(circle at 50% 35%, #D7F2E9 0%, #65B8B3 52%, #397F91 100%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      transition: opacity 0.45s ease;
+    }
+    @keyframes floatBob {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-10px); }
+    }
+    .float-bob { animation: floatBob 2.6s ease-in-out infinite; }
+    @keyframes breatheOrb {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.42); }
+    }
+    .breathe-ring {
+      transition: transform 0.8s ease-in-out, background-color 0.8s ease;
+    }
+    .toast-enter {
+      animation: toastIn 0.25s ease-out;
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 12px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    @media (max-width: 767px) {
+      .island-label { font-size: 10px; padding: 3px 7px; border-radius: 10px; }
+      .cluster-tag { font-size: 9px; padding: 2px 7px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Loading Screen -->
+  <div id="loading-screen">
+    <div class="float-bob mb-4 w-20 h-20 rounded-3xl bg-white/85 shadow-xl flex items-center justify-center border-2 border-white">
+      <svg class="w-12 h-12" viewBox="0 0 64 64" fill="none">
+        <path d="M12 44C18 39 26 39 32 44C38 49 46 49 52 44" stroke="#397F91" stroke-width="4" stroke-linecap="round"/>
+        <path d="M16 36C22 24 42 24 48 36H16Z" fill="#8FCB83" stroke="#5D9E69" stroke-width="2.5"/>
+        <g transform="rotate(-32 32 22)">
+          <rect x="20" y="15" width="24" height="12" rx="6" fill="#79A9D6"/>
+          <path d="M32 15H38C41.3137 15 44 17.6863 44 21C44 24.3137 41.3137 27 38 27H32V15Z" fill="#F2A36F"/>
+        </g>
+        <circle cx="49" cy="14" r="3" fill="#E9BF65"/>
+      </svg>
+    </div>
+    <h1 class="text-2xl sm:text-3xl font-black tracking-wide text-white drop-shadow">藥學島 Pharmacy Archipelago</h1>
+    <p id="loading-msg" class="mt-2 text-xs sm:text-sm font-medium text-white/90">正在建構四大群島與 3D 學習世界…</p>
+  </div>
+
+  <!-- 3D Canvas & Labels -->
+  <div id="canvas-wrap"></div>
+  <div id="labels-layer"></div>
+
+  <!-- Top HUD -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex items-start justify-between gap-2 pointer-events-none">
+    <!-- Brand -->
+    <div class="glass rounded-2xl px-3 py-2 flex items-center gap-2.5 pointer-events-auto cursor-pointer" onclick="App.focusPlaza()" title="返回中央航海廣場">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#65B8B3] to-[#397F91] flex items-center justify-center shrink-0 shadow">
+        <svg class="w-6 h-6" viewBox="0 0 64 64" fill="none">
+          <path d="M12 46C20 40 28 40 34 45C40 50 47 49 52 44" stroke="#D7F2E9" stroke-width="4" stroke-linecap="round"/>
+          <path d="M18 37C23 26 41 26 46 37H18Z" fill="#8FCB83"/>
+          <g transform="rotate(-30 32 22)">
+            <rect x="21" y="16" width="22" height="10" rx="5" fill="#F5F8F4"/>
+            <path d="M32 16H38C40.7614 16 43 18.2386 43 21C43 23.7614 40.7614 26 38 26H32V16Z" fill="#E9BF65"/>
+          </g>
+        </svg>
+      </div>
+      <div class="leading-tight hidden sm:block">
+        <div class="font-extrabold text-sm text-[#1f4550]">藥學島 <span class="text-[11px] font-semibold text-[#397F91]">Pharmacy Archipelago</span></div>
+        <div class="text-[10px] font-medium text-slate-600">Pharmacy Exam Adventure｜四大群島・13 座島嶼</div>
+      </div>
+      <div class="leading-tight sm:hidden">
+        <div class="font-extrabold text-xs text-[#1f4550]">藥學島</div>
+        <div class="text-[9px] text-slate-600">13 島探索</div>
+      </div>
+    </div>
+
+    <!-- Center Status Pill (Desktop) -->
+    <div class="hidden lg:flex glass rounded-2xl px-4 py-2 items-center gap-4 text-xs pointer-events-auto">
+      <div class="flex items-center gap-1.5">
+        <span class="w-6 h-6 rounded-full bg-[#E9BF65]/30 flex items-center justify-center text-sm">🏅</span>
+        <div>
+          <div class="text-[10px] text-slate-500">學習等級</div>
+          <div class="font-bold text-[#1f4550]" id="hud-level">Lv.1 見習藥學生</div>
+        </div>
+      </div>
+      <div class="h-6 w-px bg-slate-300/70"></div>
+      <div>
+        <div class="text-[10px] text-slate-500">連續學習</div>
+        <div class="font-bold text-[#397F91]"><span id="hud-streak">1</span> 天</div>
+      </div>
+      <div class="h-6 w-px bg-slate-300/70"></div>
+      <div>
+        <div class="text-[10px] text-slate-500">已作答 / 正確率</div>
+        <div class="font-bold text-[#5D9E69]" id="hud-acc">0 題 / 尚未開始</div>
+      </div>
+      <div id="hud-countdown-wrap" class="hidden flex items-center gap-2">
+        <div class="h-6 w-px bg-slate-300/70"></div>
+        <div>
+          <div class="text-[10px] text-slate-500">國考倒數</div>
+          <div class="font-bold text-[#d97706]" id="hud-countdown">-- 天</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Actions -->
+    <div class="flex items-center gap-1.5 pointer-events-auto">
+      <button onclick="App.resetOverview()" class="glass rounded-xl px-2.5 py-2 text-xs font-semibold text-[#1f4550] hover:bg-white transition flex items-center gap-1" title="全景視角">
+        <span>🗺️</span><span class="hidden sm:inline">全景</span>
+      </button>
+      <button onclick="App.toggleLabels()" id="btn-labels" class="glass rounded-xl px-2.5 py-2 text-xs font-semibold text-[#1f4550] hover:bg-white transition" title="顯示/隱藏 3D 標籤">
+        🏷️
+      </button>
+      <button onclick="App.toggleSound()" id="btn-sound" class="glass rounded-xl px-2.5 py-2 text-xs font-semibold text-[#1f4550] hover:bg-white transition" title="音效開關">
+        🔊
+      </button>
+      <button onclick="App.openSettings()" class="glass rounded-xl px-2.5 py-2 text-xs font-semibold text-[#1f4550] hover:bg-white transition flex items-center gap-1" title="個人設定與備份">
+        <span>⚙️</span><span class="hidden sm:inline" id="hud-nickname">設定</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Bottom Quick Cluster Navigation & Global Progress -->
+  <footer class="fixed bottom-3 left-3 right-3 z-20 flex flex-col sm:flex-row items-center justify-between gap-2 pointer-events-none">
+    <!-- Cluster quick jump -->
+    <div class="glass rounded-2xl p-1.5 flex items-center gap-1 overflow-x-auto max-w-full pointer-events-auto">
+      <button onclick="App.focusPlaza()" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-[#1f4550] hover:bg-white/90 whitespace-nowrap transition">🧭 中央廣場</button>
+      <button onclick="App.focusCluster('pharma-medchem')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-[#397F91] hover:bg-white/90 whitespace-nowrap transition">💊 藥理・藥化</button>
+      <button onclick="App.focusCluster('analysis-natural')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-[#5D9E69] hover:bg-white/90 whitespace-nowrap transition">🌿 藥分・生藥・中藥</button>
+      <button onclick="App.focusCluster('pharmaceutics-pk')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-[#6d5ca6] hover:bg-white/90 whitespace-nowrap transition">⚗️ 藥劑・生藥劑</button>
+      <button onclick="App.focusCluster('adventure-utility')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-[#c26d35] hover:bg-white/90 whitespace-nowrap transition">🏆 冒險輔助</button>
+    </div>
+
+    <!-- Total Progress mini pill -->
+    <div class="glass-dark rounded-2xl px-3.5 py-2 flex items-center gap-3 text-[11px] pointer-events-auto">
+      <span id="footer-mission" class="font-medium">🎯 任務：探索任意島嶼並作答</span>
+      <div class="w-20 h-2 rounded-full bg-white/20 overflow-hidden">
+        <div id="footer-progress-bar" class="h-full bg-[#E9BF65] transition-all duration-500" style="width:0%"></div>
+      </div>
+      <span id="footer-progress-txt" class="font-bold text-[#E9BF65]">0%</span>
+    </div>
+  </footer>
+
+  <!-- Island Info Card (Right on Desktop, Bottom Sheet on Mobile) -->
+  <aside id="info-card" class="fixed z-30 right-3 bottom-20 left-3 sm:left-auto sm:top-20 sm:bottom-auto sm:w-80 md:w-96 glass rounded-3xl p-4 sm:p-5 transition-all duration-300 translate-y-6 opacity-0 pointer-events-none">
+    <div class="flex items-start justify-between gap-2">
+      <div>
+        <div id="ic-cluster" class="text-[10px] font-bold uppercase tracking-wider text-[#397F91]">聚落名稱</div>
+        <h2 id="ic-title" class="text-lg font-black text-[#1e293b] leading-snug">島嶼名稱</h2>
+        <div id="ic-en" class="text-[11px] font-medium text-slate-500">English Name</div>
+      </div>
+      <button onclick="App.closeInfoCard()" class="w-8 h-8 rounded-full bg-white/80 hover:bg-white flex items-center justify-center text-slate-500 font-bold shadow-sm">✕</button>
+    </div>
+    <p id="ic-desc" class="mt-2.5 text-xs text-slate-700 leading-relaxed"></p>
+    <div id="ic-status-badge" class="mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold"></div>
+    <div id="ic-stats" class="mt-3 grid grid-cols-3 gap-2 text-center"></div>
+    <div id="ic-progress-wrap" class="mt-3">
+      <div class="flex justify-between text-[11px] font-semibold text-slate-600 mb-1">
+        <span>完成進度</span><span id="ic-progress-pct">0%</span>
+      </div>
+      <div class="w-full h-2.5 rounded-full bg-slate-200/80 overflow-hidden">
+        <div id="ic-progress-bar" class="h-full rounded-full bg-gradient-to-r from-[#65B8B3] to-[#397F91] transition-all duration-500" style="width:0%"></div>
+      </div>
+    </div>
+    <div id="ic-actions" class="mt-4 flex flex-col gap-2"></div>
+  </aside>
+
+  <!-- Main Interactive Modal (Quiz / Notes / Utility Islands / Settings) -->
+  <div id="modal-overlay" class="fixed inset-0 z-40 bg-slate-900/45 backdrop-blur-sm hidden items-center justify-center p-2 sm:p-4" onclick="if(event.target===this) App.closeModal()">
+    <div class="w-full max-w-4xl max-h-[90vh] bg-[#F5F8F4] rounded-3xl shadow-2xl border border-white overflow-hidden flex flex-col">
+      <div class="px-4 sm:px-6 py-3.5 bg-gradient-to-r from-[#397F91] to-[#65B8B3] text-white flex items-center justify-between shrink-0">
+        <div class="min-w-0">
+          <h3 id="modal-title" class="text-base sm:text-lg font-extrabold truncate">視窗標題</h3>
+          <p id="modal-sub" class="text-[11px] text-white/85 truncate"></p>
+        </div>
+        <button onclick="App.closeModal()" class="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center font-bold text-lg shrink-0">✕</button>
+      </div>
+      <div id="modal-body" class="p-4 sm:p-6 overflow-y-auto scroll-thin flex-1"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-box" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2"></div>
+
+  <!-- Custom Confirm Modal (No alert/confirm!) -->
+  <div id="confirm-overlay" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl border border-slate-100">
+      <h4 id="confirm-title" class="text-base font-extrabold text-slate-800">確認操作</h4>
+      <p id="confirm-msg" class="mt-2 text-xs text-slate-600 leading-relaxed"></p>
+      <div class="mt-5 flex justify-end gap-2">
+        <button id="confirm-cancel" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200">取消</button>
+        <button id="confirm-ok" class="px-4 py-2 rounded-xl text-xs font-bold bg-[#F2A36F] text-white hover:opacity-90">確定</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+     * 1. WORLD CONFIGURATION (Centralized Clusters & 13 Islands + Central Plaza)
+     * ========================================================================= */
+    const PALETTE = {
+      deepSea: 0x397F91, oceanTeal: 0x65B8B3, shallowSea: 0xA5DCD2, waterHL: 0xD7F2E9,
+      grass: 0x8FCB83, deepGrass: 0x5D9E69, sand: 0xE9D6AA, rock: 0x89969A,
+      cloud: 0xF5F8F4, pharmBlue: 0x79A9D6, pharmPurple: 0xA99AD1,
+      warnOrange: 0xF2A36F, gold: 0xE9BF65,
+      // Island-specific accents
+      lavender: 0xC9BFE6, techBlue: 0x5E9CD3, silverBlue: 0x9CB8C9,
+      coolGray: 0xB8C7CE, olive: 0x7A9A65, warmBrown: 0x8C6239,
+      amber: 0xD98B3A, cream: 0xF7E8BD, mint: 0x95D5B2, lakeBlue: 0x5AA9B8,
+      softPink: 0xF2B5C4, marble: 0xF0EEE9, terracotta: 0xB85D43, wood: 0xA47551
+    };
+
+    const CLUSTERS = [
+      { id: 'pharma-medchem', name: '藥理與藥化群島', en: 'Pharmacology & Medicinal Chemistry', center: { x: -20, z: -15 }, color: '#5D9E69' },
+      { id: 'analysis-natural', name: '藥分與天然藥物群島', en: 'Analysis & Natural Products', center: { x: 20, z: -13 }, color: '#397F91' },
+      { id: 'pharmaceutics-pk', name: '藥劑與生物藥劑群島', en: 'Pharmaceutics & Biopharmaceutics', center: { x: -18.5, z: 14.5 }, color: '#7b6aa8' },
+      { id: 'adventure-utility', name: '藥學冒險與輔助群島', en: 'Adventure & Utility Archipelago', center: { x: 22, z: 15 }, color: '#c97d49' }
+    ];
+
+    const PLAZA_CONFIG = {
+      id: 'plaza', name: '中央航海廣場', englishName: 'Central Navigation Plaza',
+      x: 0, z: 0, size: 4.1,
+      desc: '整座藥學島的世界導航中心，連結四大群島聚落與海上航線，可檢視總學習進度與個人等級。'
+    };
+
+    const ISLANDS = [
+      // Cluster 1: NW
+      {
+        id: 'pharmacology', name: '藥理學島', englishName: 'Pharmacology Island',
+        clusterId: 'pharma-medchem', kind: 'subject', subjectId: 'pharmacology',
+        position: { x: -25.2, z: -10.8 }, size: 4.7,
+        themeColor: '#5D9E69', topColor: 0x8FCB83, rimColor: 0x5D9E69,
+        icon: '💊',
+        desc: '探討藥物作用機轉、人體系統、受體生理與臨床治療。島上有圓頂生理研究中心、旋轉 DNA 雙螺旋、Y 型受體與巨型膠囊地標。'
+      },
+      {
+        id: 'medicinal-chemistry', name: '藥物化學島', englishName: 'Medicinal Chemistry Island',
+        clusterId: 'pharma-medchem', kind: 'subject', subjectId: 'medicinal-chemistry',
+        position: { x: -14.6, z: -19.2 }, size: 4.4,
+        themeColor: '#7b6aa8', topColor: 0xB8B1DC, rimColor: 0x79A9D6,
+        icon: '⚗️',
+        desc: '聚焦藥物分子結構、苯環骨架、SAR 與藥物合成。島上有科技藍紫實驗室、水晶尖柱、旋轉苯環與球棍分子模型。'
+      },
+      // Cluster 2: NE
+      {
+        id: 'pharmaceutical-analysis', name: '藥物分析島', englishName: 'Pharmaceutical Analysis Island',
+        clusterId: 'analysis-natural', kind: 'subject', subjectId: 'pharmaceutical-analysis',
+        position: { x: 13.0, z: -19.6 }, size: 4.3,
+        themeColor: '#5B8EA8', topColor: 0xB8CFD9, rimColor: 0x79A9D6,
+        icon: '🔬',
+        desc: '涵蓋藥物檢驗、光譜層析分析與品質控制。島上有 HPLC 層析塔、分析天平、滴定管與光譜曲線展示板。'
+      },
+      {
+        id: 'pharmacognosy', name: '生藥學島', englishName: 'Pharmacognosy Island',
+        clusterId: 'analysis-natural', kind: 'subject', subjectId: 'pharmacognosy',
+        position: { x: 25.8, z: -14.8 }, size: 4.5,
+        themeColor: '#698B56', topColor: 0x8FCB83, rimColor: 0x7A9A65,
+        icon: '🌿',
+        desc: '研究天然藥物、藥用植物基原與活性成分。島上有透明拱形玻璃植物溫室、標本木框板、木質花圃與田野顯微鏡。'
+      },
+      {
+        id: 'tcm', name: '中藥學島', englishName: 'Traditional Chinese Medicine Island',
+        clusterId: 'analysis-natural', kind: 'subject', subjectId: 'tcm',
+        position: { x: 20.6, z: -4.4 }, size: 4.6,
+        themeColor: '#A66D3B', topColor: 0xA8C089, rimColor: 0x8C6239,
+        icon: '🏮',
+        desc: '探索中藥材、炮製學與傳統藥房文化。島上有雙層飛簷中式亭台、黃銅把手百子櫃、大石藥缽研杵與竹製曬藥架。'
+      },
+      // Cluster 3: SW
+      {
+        id: 'pharmaceutics', name: '藥劑學島', englishName: 'Pharmaceutics Island',
+        clusterId: 'pharmaceutics-pk', kind: 'subject', subjectId: 'pharmaceutics',
+        position: { x: -24.0, z: 10.6 }, size: 4.6,
+        themeColor: '#56A38C', topColor: 0xC8E6C9, rimColor: 0xE9D6AA,
+        icon: '🏭',
+        desc: '專攻藥物製劑技術、劑型設計與藥品製造。島上有奶油黃製藥工廠、動態壓錠機、軟膏管與分層乳劑玻璃罐。'
+      },
+      {
+        id: 'biopharmaceutics', name: '生物藥劑學島', englishName: 'Biopharmaceutics Island',
+        clusterId: 'pharmaceutics-pk', kind: 'subject', subjectId: 'biopharmaceutics',
+        position: { x: -13.2, z: 18.8 }, size: 4.5,
+        themeColor: '#4A96A8', topColor: 0x9AD1CC, rimColor: 0xA99AD1,
+        icon: '📈',
+        desc: '解析 ADME 吸收分布代謝排泄與藥物動力學。島上有盤繞消化道模型、血管循環拱門、3D Cp-t 曲線立體碑與細胞膜。'
+      },
+      // Cluster 4: SE (Utility)
+      {
+        id: 'mistake-review', name: '錯題複習島', englishName: 'Mistake Review Island',
+        clusterId: 'adventure-utility', kind: 'utility', utilityId: 'mistake-review',
+        position: { x: 11.4, z: 10.2 }, size: 3.25,
+        themeColor: '#d96b43', topColor: 0xF5D0B5, rimColor: 0xF2A36F,
+        icon: '📝',
+        desc: '自動收錄作答錯誤題目，支援依科目篩選、檢視重複錯誤次數、重新作答與標記已掌握。'
+      },
+      {
+        id: 'mock-exam', name: '模擬考試島', englishName: 'Mock Exam Island',
+        clusterId: 'adventure-utility', kind: 'utility', utilityId: 'mock-exam',
+        position: { x: 21.4, z: 8.6 }, size: 3.5,
+        themeColor: '#c99738', topColor: 0xF3E2B3, rimColor: 0xE9BF65,
+        icon: '⏱️',
+        unlockReq: { type: 'answered', count: 3, label: '累計作答達 3 題解鎖' },
+        desc: '提供自訂考試範圍（含封存 legacy-law）、設定題數、倒數計時、自動計分與歷次模考紀錄。'
+      },
+      {
+        id: 'encyclopedia', name: '藥學知識百科島', englishName: 'Pharmacy Encyclopedia Island',
+        clusterId: 'adventure-utility', kind: 'utility', utilityId: 'encyclopedia',
+        position: { x: 31.6, z: 10.6 }, size: 3.6,
+        themeColor: '#4E7FA8', topColor: 0xC6DDF0, rimColor: 0x79A9D6,
+        icon: '📚',
+        desc: '集中查詢藥學名詞、既有結構化筆記、重點翻卡與封存藥事法規資料，並標示資料來源與支援新增條目。'
+      },
+      {
+        id: 'analytics', name: '學習統計島', englishName: 'Learning Analytics Island',
+        clusterId: 'adventure-utility', kind: 'utility', utilityId: 'analytics',
+        position: { x: 12.2, z: 20.6 }, size: 3.3,
+        themeColor: '#397F91', topColor: 0xB8DCE3, rimColor: 0x397F91,
+        icon: '📊',
+        desc: '100% 讀取真實使用者紀錄，呈現各科長條圖、近 7 天作答趨勢、28 天熱力圖與弱點科目分析。'
+      },
+      {
+        id: 'achievement', name: '學習成就島', englishName: 'Achievement Island',
+        clusterId: 'adventure-utility', kind: 'utility', utilityId: 'achievement',
+        position: { x: 23.4, z: 20.6 }, size: 3.4,
+        themeColor: '#c99738', topColor: 0xF7E8BD, rimColor: 0xE9BF65,
+        icon: '🏆',
+        unlockReq: { type: 'answered', count: 1, label: '完成第 1 題作答解鎖' },
+        desc: '榮譽殿堂展示真實達成的學習里程碑、連續天數與特殊徽章。'
+      },
+      {
+        id: 'relaxation', name: '休息放鬆島', englishName: 'Relaxation Island',
+        clusterId: 'adventure-utility', kind: 'utility', utilityId: 'relaxation',
+        position: { x: 32.8, z: 21.6 }, size: 3.3,
+        themeColor: '#6BA368', topColor: 0xAED9A7, rimColor: 0x8FCB83,
+        icon: '🍵',
+        desc: '提供番茄鐘專注計時、4-4-6 呼吸放鬆圓球與合成海浪白噪音，不影響主要答題進度。'
+      }
+    ];
+
+    // Bridges inside clusters & sea routes from plaza
+    const BRIDGES = [
+      ['pharmacology', 'medicinal-chemistry'],
+      ['pharmaceutical-analysis', 'pharmacognosy'],
+      ['pharmacognosy', 'tcm'],
+      ['pharmaceutical-analysis', 'tcm'],
+      ['pharmaceutics', 'biopharmaceutics'],
+      ['mistake-review', 'mock-exam'],
+      ['mock-exam', 'encyclopedia'],
+      ['mistake-review', 'analytics'],
+      ['analytics', 'achievement'],
+      ['achievement', 'relaxation'],
+      ['mock-exam', 'achievement']
+    ];
+
+    const SUBJECT_LABELS = {
+      'pharmacology': '藥理學',
+      'medicinal-chemistry': '藥物化學',
+      'pharmaceutical-analysis': '藥物分析',
+      'pharmacognosy': '生藥學',
+      'tcm': '中藥學',
+      'pharmaceutics': '藥劑學',
+      'biopharmaceutics': '生物藥劑學',
+      'legacy-law': '藥事法規（舊版封存 p4）'
+    };
+
+    /* =========================================================================
+     * 2. ORIGINAL VERIFIED SEED DATA (Preserved verbatim, NO fabricated extras)
+     * ========================================================================= */
+    const ORIGINAL_QUESTIONS = [
+      {
+        id: 'q-cv-1', subjectId: 'pharmacology', source: '舊版內建題庫 (v1)',
+        stem: '下列哪一種降壓藥最容易引起「乾咳」的副作用？',
+        options: ['A. Amlodipine', 'B. Enalapril (ACEI)', 'C. Losartan (ARB)', 'D. Metoprolol'],
+        answer: 1,
+        explanation: 'ACEI（如 Enalapril）會抑制 Bradykinin 的分解，導致呼吸道刺激而產生乾咳；ARB 則無此問題。',
+        tags: ['心血管', 'ACEI', '副作用']
+      },
+      {
+        id: 'q-ans-1', subjectId: 'pharmacology', source: '舊版內建題庫 (v1)',
+        stem: '下列何者為非選擇性 β 受體拮抗劑（Non-selective beta-blocker）？',
+        options: ['A. Atenolol', 'B. Metoprolol', 'C. Propranolol', 'D. Esmolol'],
+        answer: 2,
+        explanation: 'Propranolol 為非選擇性 β1/β2 阻斷劑，氣喘患者應避免使用。Atenolol/Metoprolol/Esmolol 為 β1 選擇性。',
+        tags: ['自律神經', 'Beta-blocker']
+      },
+      {
+        id: 'q-abx-1', subjectId: 'pharmacology', source: '舊版內建題庫 (v1)',
+        stem: 'Vancomycin 的主要抗菌作用機轉為何？',
+        options: ['A. 抑制 30S 核糖體', 'B. 抑制 DNA gyrase', 'C. 結合 D-Ala-D-Ala 抑制細胞壁合成', 'D. 抑制葉酸合成'],
+        answer: 2,
+        explanation: 'Vancomycin 與肽聚醣前驅物 D-Ala-D-Ala 結合，阻止細胞壁聚合，對 MRSA 有效。',
+        tags: ['抗生素', '細胞壁']
+      },
+      {
+        id: 'q-spec-1', subjectId: 'pharmaceutical-analysis', source: '舊版內建題庫 (v1)',
+        stem: '在紅外線光譜（IR）中，羰基（C=O）的典型吸收波數大約落在哪個範圍？',
+        options: ['A. 3200–3600 cm⁻¹', 'B. 2100–2260 cm⁻¹', 'C. 1650–1780 cm⁻¹', 'D. 600–800 cm⁻¹'],
+        answer: 2,
+        explanation: 'C=O 雙鍵伸縮振動吸收峰非常強烈，通常出現在 1650–1780 cm⁻¹。',
+        tags: ['藥分', 'IR光譜']
+      },
+      {
+        id: 'q-pk-1', subjectId: 'biopharmaceutics', source: '舊版內建題庫 (v1)',
+        stem: '在一次室靜脈注射模式中，若藥物遵循一級排除動力學，其半衰期（t₁/₂）公式為何？',
+        options: ['A. 0.693 / k', 'B. k / 0.693', 'C. Vd × k', 'D. CL / Vd'],
+        answer: 0,
+        explanation: '一級動力學半衰期與初始濃度無關，t₁/₂ = ln(2)/k ≈ 0.693/k。',
+        tags: ['藥動學', '半衰期']
+      },
+      {
+        id: 'q-law-1', subjectId: 'legacy-law', source: '舊版封存 (p4 藥事行政與法規)',
+        stem: '依《藥事法》規定，處方藥未經醫師處方，藥局是否得擅自調劑供應？',
+        options: ['A. 得視情況供應', 'B. 不得擅自調劑供應', 'C. 僅限週末供應', 'D. 經藥師簽名即可'],
+        answer: 1,
+        explanation: '依藥事法規定，處方藥須經醫師處方，藥師始得調劑供應，擅自販售將處以罰鍰。',
+        tags: ['法規', '藥事法', '封存 p4']
+      }
+    ];
+
+    const ORIGINAL_NOTES = [
+      {
+        id: 'n-cv-1', subjectId: 'pharmacology', source: '舊版內建筆記 (v1)',
+        title: 'ACEI vs ARB 比較與口訣',
+        tags: ['心血管', '必考'],
+        mnemonic: '口訣：「PRIL 咳不停（ACEI），SARTAN 不會咳（ARB）」。',
+        content: '• ACEI 抑制 Angiotensin I 轉為 II，同時抑制 Bradykinin 分解 → 乾咳、血管神經性水腫。\n• ARB 直接拮抗 AT1 受體 → 不累積 Bradykinin，乾咳率極低。\n• 兩者皆具腎保護作用，但懷孕禁用（致畸胎），且須注意高血鉀。'
+      },
+      {
+        id: 'n-abx-1', subjectId: 'pharmacology', source: '舊版內建筆記 (v1)',
+        title: '蛋白質合成抑制劑 30S / 50S 速記',
+        tags: ['抗生素', '口訣'],
+        mnemonic: '口訣：「Buy AT 30, CELL at 50」→ 30S: Aminoglycosides, Tetracyclines。',
+        content: '• 30S 亞基：Aminoglycosides（殺菌）、Tetracyclines（抑菌）。\n• 50S 亞基：Chloramphenicol、Erythromycin（Macrolides）、Clindamycin、Linezolid。'
+      },
+      {
+        id: 'n-pk-1', subjectId: 'biopharmaceutics', source: '舊版內建筆記 (v1)',
+        title: '生藥與藥動學常用常數整理',
+        tags: ['藥動學', '計算'],
+        mnemonic: '口訣：「CL = k × Vd」，半衰期 4~5 次達穩定濃度（Css）。',
+        content: '• 1 個 t₁/₂：50% Css\n• 2 個 t₁/₂：75% Css\n• 3.3 個 t₁/₂：90% Css\n• 4.3 個 t₁/₂：95% Css\n• 5 個 t₁/₂：97% Css'
+      }
+    ];
+
+    const ORIGINAL_KEYPOINTS = [
+      { id: 'kp-1', subjectId: 'pharmacology', source: '舊版重點翻卡 (v1)', front: 'ACEI 為何會乾咳？', back: '因為抑制 Bradykinin 分解，造成呼吸道累積刺激。' },
+      { id: 'kp-2', subjectId: 'pharmacology', source: '舊版重點翻卡 (v1)', front: 'Atropine 過量中毒表現？', back: '散瞳、口乾、皮膚潮紅發熱、排尿困難、譫妄（熱如兔子、紅如甜菜、乾如骨頭）。' },
+      { id: 'kp-3', subjectId: 'pharmaceutical-analysis', source: '舊版重點翻卡 (v1)', front: 'HPLC 中「逆相層析（RP-HPLC）」的固定相與動相？', back: '固定相為非極性（如 C18），動相為極性（如水/甲醇/乙腈）。' },
+      { id: 'kp-4', subjectId: 'biopharmaceutics', source: '舊版重點翻卡 (v1)', front: '一級動力學達到 90% 穩定血中濃度需要幾個半衰期？', back: '約 3.3 個半衰期（3.32 × t₁/₂）。' }
+    ];
+
+    /* =========================================================================
+     * 3. DATABASE (v2 with non-destructive migration from v1)
+     * ========================================================================= */
+    const DB_KEY_V1 = 'pharmacy_island_3d_db_v1';
+    const DB_KEY_V2 = 'pharmacy_archipelago_db_v2';
+
+    const DB = {
+      defaultState() {
+        return {
+          version: 2,
+          migratedFromV1: false,
+          profile: { nickname: '藥學島冒險者', targetExamDate: '' },
+          settings: { quality: window.innerWidth < 768 ? 'low' : 'standard', sound: true, showLabels: true, previewUnlockAll: false },
+          xp: 0,
+          streak: 1,
+          lastActiveDate: todayStr(),
+          attempts: [], // { questionId, subjectId, isCorrect, selectedIdx, ts }
+          mistakes: {}, // { questionId: { wrongCount, mastered, lastWrongTs } }
+          subjectStats: {}, // { subjectId: { attempted, correct } }
+          answeredUnique: {}, // { questionId: { correctCount, wrongCount, lastCorrect } }
+          activityLog: {}, // { 'YYYY-MM-DD': count }
+          favoriteNotes: [],
+          customQuestions: [],
+          customNotes: [],
+          mockHistory: [] // { id, ts, scope, total, correct, score, durationSec }
+        };
+      },
+      data: null,
+      load() {
+        this.data = this.defaultState();
+        try {
+          const rawV2 = localStorage.getItem(DB_KEY_V2);
+          if (rawV2) {
+            const parsed = JSON.parse(rawV2);
+            this.data = Object.assign(this.defaultState(), parsed);
+            this.data.profile = Object.assign(this.defaultState().profile, parsed.profile || {});
+            this.data.settings = Object.assign(this.defaultState().settings, parsed.settings || {});
+          } else {
+            // Attempt non-destructive migration from v1 (DO NOT delete v1!)
+            const rawV1 = localStorage.getItem(DB_KEY_V1);
+            if (rawV1) {
+              const v1 = JSON.parse(rawV1);
+              this.data.migratedFromV1 = true;
+              this.data.xp = Number(v1.xp) || 0;
+              this.data.streak = Number(v1.streak) || 1;
+              this.data.lastActiveDate = v1.lastActiveDate || todayStr();
+              this.data.activityLog = v1.activityLog || {};
+              this.data.favoriteNotes = Array.isArray(v1.favoriteNotes) ? v1.favoriteNotes : [];
+              // Map legacy wrongIds to mistakes
+              if (Array.isArray(v1.wrongIds)) {
+                v1.wrongIds.forEach(qid => {
+                  this.data.mistakes[qid] = { wrongCount: 1, mastered: false, lastWrongTs: Date.now() };
+                });
+              }
+              // Map legacy stats { p1, p2, p3, p4 } to subjectStats
+              const legacyMap = { p1: 'pharmacology', p2: 'pharmaceutical-analysis', p3: 'biopharmaceutics', p4: 'legacy-law' };
+              if (v1.stats) {
+                Object.entries(v1.stats).forEach(([k, val]) => {
+                  const target = legacyMap[k] || k;
+                  this.data.subjectStats[target] = { attempted: val.attempted || 0, correct: val.correct || 0 };
+                });
+              }
+              this.save();
+            }
+          }
+        } catch (e) {
+          console.warn('localStorage 讀取異常，使用預設狀態:', e);
+        }
+        this.touchStreak();
+      },
+      save() {
+        try {
+          localStorage.setItem(DB_KEY_V2, JSON.stringify(this.data));
+        } catch (e) {
+          console.warn('localStorage 儲存失敗:', e);
+        }
+        App.refreshHUD();
+      },
+      touchStreak() {
+        const t = todayStr();
+        if (this.data.lastActiveDate !== t) {
+          const prev = new Date(this.data.lastActiveDate + 'T00:00:00');
+          const curr = new Date(t + 'T00:00:00');
+          const diffDays = Math.round((curr - prev) / 86400000);
+          this.data.streak = diffDays === 1 ? (this.data.streak + 1) : 1;
+          this.data.lastActiveDate = t;
+          this.save();
+        }
+      },
+      allQuestions() {
+        return [...ORIGINAL_QUESTIONS, ...(this.data.customQuestions || [])];
+      },
+      allNotes() {
+        return [...ORIGINAL_NOTES, ...(this.data.customNotes || [])];
+      },
+      recordAnswer(q, selectedIdx) {
+        const isCorrect = selectedIdx === q.answer;
+        const ts = Date.now();
+        this.data.attempts.push({ questionId: q.id, subjectId: q.subjectId, isCorrect, selectedIdx, ts });
+        if (!this.data.subjectStats[q.subjectId]) this.data.subjectStats[q.subjectId] = { attempted: 0, correct: 0 };
+        this.data.subjectStats[q.subjectId].attempted += 1;
+        if (isCorrect) this.data.subjectStats[q.subjectId].correct += 1;
+
+        if (!this.data.answeredUnique[q.id]) this.data.answeredUnique[q.id] = { correctCount: 0, wrongCount: 0, lastCorrect: false };
+        if (isCorrect) {
+          this.data.answeredUnique[q.id].correctCount += 1;
+          this.data.answeredUnique[q.id].lastCorrect = true;
+          this.data.xp += 15;
+          if (this.data.mistakes[q.id]) {
+            this.data.mistakes[q.id].mastered = true;
+          }
+        } else {
+          this.data.answeredUnique[q.id].wrongCount += 1;
+          this.data.answeredUnique[q.id].lastCorrect = false;
+          this.data.xp += 5;
+          if (!this.data.mistakes[q.id]) {
+            this.data.mistakes[q.id] = { wrongCount: 1, mastered: false, lastWrongTs: ts };
+          } else {
+            this.data.mistakes[q.id].wrongCount += 1;
+            this.data.mistakes[q.id].mastered = false;
+            this.data.mistakes[q.id].lastWrongTs = ts;
+          }
+        }
+        const day = todayStr();
+        this.data.activityLog[day] = (this.data.activityLog[day] || 0) + 1;
+        this.save();
+        return isCorrect;
+      },
+      getTotals() {
+        let attempted = 0, correct = 0;
+        Object.values(this.data.subjectStats).forEach(s => { attempted += s.attempted || 0; correct += s.correct || 0; });
+        return { attempted, correct, accuracy: attempted > 0 ? Math.round((correct / attempted) * 100) : null };
+      },
+      getSubjectProgress(subjectId) {
+        const qs = this.allQuestions().filter(q => q.subjectId === subjectId);
+        const st = this.data.subjectStats[subjectId] || { attempted: 0, correct: 0 };
+        const uniqueDone = qs.filter(q => this.data.answeredUnique[q.id]).length;
+        return {
+          totalQ: qs.length,
+          uniqueDone,
+          attempted: st.attempted,
+          correct: st.correct,
+          accuracy: st.attempted > 0 ? Math.round((st.correct / st.attempted) * 100) : null,
+          pct: qs.length > 0 ? Math.round((uniqueDone / qs.length) * 100) : 0
+        };
+      },
+      isIslandUnlocked(island) {
+        if (!island.unlockReq) return true;
+        if (this.data.settings.previewUnlockAll) return true;
+        if (island.unlockReq.type === 'answered') {
+          return this.getTotals().attempted >= island.unlockReq.count;
+        }
+        return true;
+      },
+      toggleFavNote(id) {
+        const i = this.data.favoriteNotes.indexOf(id);
+        if (i >= 0) this.data.favoriteNotes.splice(i, 1);
+        else this.data.favoriteNotes.push(id);
+        this.save();
+      },
+      getActiveMistakesCount() {
+        return Object.values(this.data.mistakes).filter(m => !m.mastered).length;
+      },
+      getAchievements() {
+        const totals = this.getTotals();
+        const uniqueQs = Object.keys(this.data.answeredUnique).length;
+        const pharmProg = this.getSubjectProgress('pharmacology');
+        return [
+          { id: 'first-step', icon: '🌱', name: '啟航藥學島', desc: '完成第 1 題作答', unlocked: totals.attempted >= 1 },
+          { id: 'three-tries', icon: '🧭', name: '航行見習生', desc: '累計作答達 3 題（解鎖模擬考）', unlocked: totals.attempted >= 3 },
+          { id: 'pharm-clear', icon: '💊', name: '藥理先鋒', desc: '藥理學島所有題目皆作答至少 1 次', unlocked: pharmProg.totalQ > 0 && pharmProg.uniqueDone >= pharmProg.totalQ },
+          { id: 'mock-done', icon: '⏱️', name: '考場實戰者', desc: '完成至少 1 次模擬考試', unlocked: this.data.mockHistory.length >= 1 },
+          { id: 'streak-3', icon: '🔥', name: '三日不間斷', desc: '連續學習達 3 天', unlocked: this.data.streak >= 3 },
+          { id: 'note-fav', icon: '⭐', name: '筆記收藏家', desc: '收藏至少 1 篇藥學筆記', unlocked: this.data.favoriteNotes.length >= 1 },
+          { id: 'five-unique', icon: '🎓', name: '博學探索者', desc: '作答超過 5 題不同題目', unlocked: uniqueQs >= 5 },
+          { id: 'custom-author', icon: '✍️', name: '知識共建者', desc: '新增 1 題個人題目或筆記', unlocked: (this.data.customQuestions.length + this.data.customNotes.length) >= 1 }
+        ];
+      }
+    };
+
+    function todayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    /* =========================================================================
+     * 4. WEB AUDIO (SFX + Ocean White Noise for Relaxation Island)
+     * ========================================================================= */
+    const AudioFX = {
+      ctx: null,
+      oceanNode: null,
+      oceanGain: null,
+      ensure() {
+        if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+      },
+      play(type) {
+        if (!DB.data?.settings?.sound) return;
+        try {
+          this.ensure();
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.connect(g); g.connect(this.ctx.destination);
+          const now = this.ctx.currentTime;
+          if (type === 'click') {
+            osc.type = 'sine'; osc.frequency.setValueAtTime(520, now);
+            g.gain.setValueAtTime(0.05, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+            osc.start(now); osc.stop(now + 0.09);
+          } else if (type === 'ok') {
+            osc.type = 'triangle'; osc.frequency.setValueAtTime(587, now); osc.frequency.setValueAtTime(880, now + 0.08);
+            g.gain.setValueAtTime(0.07, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+            osc.start(now); osc.stop(now + 0.26);
+          } else if (type === 'err') {
+            osc.type = 'sawtooth'; osc.frequency.setValueAtTime(220, now); osc.frequency.setValueAtTime(175, now + 0.09);
+            g.gain.setValueAtTime(0.04, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+            osc.start(now); osc.stop(now + 0.24);
+          }
+        } catch (e) {}
+      },
+      toggleOcean(on) {
+        try {
+          if (!on) {
+            if (this.oceanNode) { try { this.oceanNode.stop(); } catch (e) {} this.oceanNode = null; }
+            return false;
+          }
+          this.ensure();
+          const len = this.ctx.sampleRate * 4;
+          const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          let last = 0;
+          for (let i = 0; i < len; i++) {
+            const white = Math.random() * 2 - 1;
+            data[i] = (last + (0.02 * white)) / 1.02;
+            last = data[i];
+            data[i] *= 2.8;
+          }
+          const src = this.ctx.createBufferSource();
+          src.buffer = buf; src.loop = true;
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass'; filter.frequency.value = 420;
+          const g = this.ctx.createGain();
+          g.gain.value = 0.09;
+          src.connect(filter); filter.connect(g); g.connect(this.ctx.destination);
+          src.start();
+          this.oceanNode = src; this.oceanGain = g;
+          return true;
+        } catch (e) { return false; }
+      }
+    };
+
+    /* =========================================================================
+     * 5. 3D WORLD ENGINE (Three.js r128, Custom GLSL Ocean, 13 Unique Islands)
+     * ========================================================================= */
+    const World3D = {
+      scene: null, camera: null, renderer: null, controls: null,
+      raycaster: new THREE.Raycaster(), mouse: new THREE.Vector2(),
+      oceanMat: null,
+      islandGroups: {}, // id -> { group, hitMeshes, ringMesh, lockGroup, mistMesh, animItems, basePos }
+      pickTargets: [],
+      labels: [],
+      clouds: [],
+      particles: null,
+      hoveredId: null,
+      selectedId: null,
+      camTargetPos: new THREE.Vector3(0, 44, 58),
+      camTargetLook: new THREE.Vector3(0, 0, 1),
+      transitioning: false,
+      clock: new THREE.Clock(),
+      active: true,
+
+      init() {
+        const wrap = document.getElementById('canvas-wrap');
+        this.scene = new THREE.Scene();
+        this.scene.background = new THREE.Color(0xD7F2E9);
+        this.scene.fog = new THREE.FogExp2(0xC8EAE3, 0.0062);
+
+        this.camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.5, 300);
+        this.camera.position.copy(this.camTargetPos);
+
+        const q = DB.data.settings.quality;
+        this.renderer = new THREE.WebGLRenderer({ antialias: q !== 'low', powerPreference: 'high-performance' });
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, q === 'high' ? 2 : q === 'low' ? 1 : 1.5));
+        this.renderer.shadowMap.enabled = q !== 'low';
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        this.renderer.outputEncoding = THREE.sRGBEncoding;
+        wrap.appendChild(this.renderer.domElement);
+
+        this.controls = new THREE.OrbitControls(this.camera, this.renderer.domElement);
+        this.controls.enableDamping = true;
+        this.controls.dampingFactor = 0.065;
+        this.controls.maxPolarAngle = Math.PI / 2.2;
+        this.controls.minPolarAngle = Math.PI / 8;
+        this.controls.minDistance = 12;
+        this.controls.maxDistance = 115;
+        this.controls.target.copy(this.camTargetLook);
+        this.controls.addEventListener('start', () => { this.transitioning = false; });
+
+        this.buildLights();
+        this.buildOcean();
+        this.buildClouds();
+        this.buildParticles();
+        this.buildPlaza();
+        this.buildAllIslands();
+        this.buildRoutesAndBridges();
+        this.createLabels();
+        this.updateLockStates();
+        this.bindEvents();
+
+        window.addEventListener('resize', () => this.onResize());
+        document.addEventListener('visibilitychange', () => { this.active = !document.hidden; });
+        this.animate();
+      },
+
+      buildLights() {
+        const hemi = new THREE.HemisphereLight(0xF5F8F4, 0x397F91, 0.78);
+        this.scene.add(hemi);
+
+        const amb = new THREE.AmbientLight(0xD7F2E9, 0.32);
+        this.scene.add(amb);
+
+        const sun = new THREE.DirectionalLight(0xFFF6DF, 0.95);
+        sun.position.set(32, 58, 36);
+        sun.castShadow = true;
+        sun.shadow.mapSize.width = 1024;
+        sun.shadow.mapSize.height = 1024;
+        sun.shadow.camera.near = 10;
+        sun.shadow.camera.far = 160;
+        const d = 52;
+        sun.shadow.camera.left = -d; sun.shadow.camera.right = d;
+        sun.shadow.camera.top = d; sun.shadow.camera.bottom = -d;
+        sun.shadow.bias = -0.0008;
+        this.scene.add(sun);
+
+        const rim = new THREE.DirectionalLight(0xA5DCD2, 0.38);
+        rim.position.set(-40, 22, -32);
+        this.scene.add(rim);
+      },
+
+      buildOcean() {
+        const geo = new THREE.PlaneGeometry(280, 280, 64, 64);
+        this.oceanMat = new THREE.ShaderMaterial({
+          uniforms: {
+            uTime: { value: 0 },
+            uDeep: { value: new THREE.Color(0x397F91) },
+            uMid: { value: new THREE.Color(0x65B8B3) },
+            uShallow: { value: new THREE.Color(0xA5DCD2) },
+            uSpec: { value: new THREE.Color(0xD7F2E9) }
+          },
+          vertexShader: `
+            uniform float uTime;
+            varying vec2 vUv;
+            varying float vWave;
+            void main() {
+              vUv = uv;
+              vec3 p = position;
+              float w1 = sin(p.x * 0.14 + uTime * 1.1) * 0.18;
+              float w2 = cos(p.y * 0.12 - uTime * 0.85) * 0.16;
+              p.z += w1 + w2;
+              vWave = (w1 + w2);
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform float uTime;
+            uniform vec3 uDeep;
+            uniform vec3 uMid;
+            uniform vec3 uShallow;
+            uniform vec3 uSpec;
+            varying vec2 vUv;
+            varying float vWave;
+            void main() {
+              vec2 c = vUv - 0.5;
+              float dist = length(c) * 2.0;
+              vec3 col = mix(uShallow, uMid, smoothstep(0.0, 0.55, dist));
+              col = mix(col, uDeep, smoothstep(0.42, 1.05, dist));
+              float ripple = sin((vUv.x * 38.0 + vUv.y * 24.0) + uTime * 1.4) * 0.5 + 0.5;
+              float highlight = smoothstep(0.16, 0.34, vWave + ripple * 0.08);
+              col = mix(col, uSpec, highlight * 0.24);
+              gl_FragColor = vec4(col, 1.0);
+            }
+          `
+        });
+        const ocean = new THREE.Mesh(geo, this.oceanMat);
+        ocean.rotation.x = -Math.PI / 2;
+        ocean.position.y = -0.35;
+        this.scene.add(ocean);
+      },
+
+      buildClouds() {
+        const mat = new THREE.MeshStandardMaterial({ color: PALETTE.cloud, roughness: 0.95, transparent: true, opacity: 0.88, flatShading: true });
+        for (let i = 0; i < 12; i++) {
+          const g = new THREE.Group();
+          const parts = 3 + (i % 2);
+          for (let j = 0; j < parts; j++) {
+            const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1.7 + Math.random() * 1.3, 0), mat);
+            m.scale.set(1.2, 0.6, 1.0);
+            m.position.set((j - parts / 2) * 1.8, Math.random() * 0.4, (Math.random() - 0.5) * 1.1);
+            g.add(m);
+          }
+          g.position.set((Math.random() - 0.5) * 115, 16 + Math.random() * 8, (Math.random() - 0.5) * 90);
+          g.userData = { speed: 0.008 + Math.random() * 0.012 };
+          this.scene.add(g);
+          this.clouds.push(g);
+        }
+      },
+
+      buildParticles() {
+        const count = 48;
+        const geo = new THREE.OctahedronGeometry(0.16, 0);
+        const mat = new THREE.MeshBasicMaterial({ color: 0xD7F2E9, transparent: true, opacity: 0.72 });
+        const mesh = new THREE.InstancedMesh(geo, mat, count);
+        const dummy = new THREE.Object3D();
+        const seeds = [];
+        for (let i = 0; i < count; i++) {
+          const x = (Math.random() - 0.5) * 76;
+          const y = 1.5 + Math.random() * 9;
+          const z = (Math.random() - 0.5) * 56;
+          seeds.push({ x, y, z, phase: Math.random() * Math.PI * 2 });
+          dummy.position.set(x, y, z);
+          dummy.updateMatrix();
+          mesh.setMatrixAt(i, dummy.matrix);
+        }
+        mesh.userData.seeds = seeds;
+        this.scene.add(mesh);
+        this.particles = mesh;
+      },
+
+      makeHexBase(radius, topColor, rimColor) {
+        const g = new THREE.Group();
+        // Shallow water halo
+        const halo = new THREE.Mesh(
+          new THREE.RingGeometry(radius * 0.92, radius * 1.32, 6),
+          new THREE.MeshBasicMaterial({ color: PALETTE.shallowSea, transparent: true, opacity: 0.48, side: THREE.DoubleSide })
+        );
+        halo.rotation.x = -Math.PI / 2;
+        halo.rotation.z = Math.PI / 6;
+        halo.position.y = -0.28;
+        g.add(halo);
+
+        // Contact shadow under island
+        const sh = new THREE.Mesh(
+          new THREE.CircleGeometry(radius * 1.05, 6),
+          new THREE.MeshBasicMaterial({ color: 0x245563, transparent: true, opacity: 0.28 })
+        );
+        sh.rotation.x = -Math.PI / 2;
+        sh.rotation.z = Math.PI / 6;
+        sh.position.y = -0.31;
+        g.add(sh);
+
+        // Layered rock cliff
+        const rock = new THREE.Mesh(
+          new THREE.CylinderGeometry(radius * 0.96, radius * 0.70, 2.2, 6),
+          new THREE.MeshStandardMaterial({ color: PALETTE.rock, flatShading: true, roughness: 0.9 })
+        );
+        rock.position.y = -0.55;
+        rock.castShadow = true; rock.receiveShadow = true;
+        g.add(rock);
+
+        // Narrow sand shoreline transition (avoid large beige areas)
+        const sand = new THREE.Mesh(
+          new THREE.CylinderGeometry(radius * 0.99, radius * 0.96, 0.28, 6),
+          new THREE.MeshStandardMaterial({ color: PALETTE.sand, flatShading: true, roughness: 0.85 })
+        );
+        sand.position.y = 0.56;
+        sand.receiveShadow = true;
+        g.add(sand);
+
+        // Outer grass/theme rim
+        const rim = new THREE.Mesh(
+          new THREE.CylinderGeometry(radius * 0.94, radius * 0.97, 0.26, 6),
+          new THREE.MeshStandardMaterial({ color: rimColor, flatShading: true, roughness: 0.82 })
+        );
+        rim.position.y = 0.76;
+        rim.receiveShadow = true;
+        g.add(rim);
+
+        // Top plateau
+        const top = new THREE.Mesh(
+          new THREE.CylinderGeometry(radius * 0.88, radius * 0.92, 0.22, 6),
+          new THREE.MeshStandardMaterial({ color: topColor, flatShading: true, roughness: 0.78 })
+        );
+        top.position.y = 0.94;
+        top.receiveShadow = true;
+        g.add(top);
+
+        return g;
+      },
+
+      addTree(parent, x, z, color = PALETTE.deepGrass, scale = 1) {
+        const g = new THREE.Group();
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.08, 0.12, 0.55, 5),
+          new THREE.MeshStandardMaterial({ color: PALETTE.warmBrown, flatShading: true })
+        );
+        trunk.position.y = 0.28; trunk.castShadow = true;
+        g.add(trunk);
+        const foliage = new THREE.Mesh(
+          new THREE.ConeGeometry(0.45, 1.05, 6),
+          new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.8 })
+        );
+        foliage.position.y = 0.95; foliage.castShadow = true;
+        g.add(foliage);
+        g.position.set(x, 1.02, z);
+        g.scale.setScalar(scale);
+        parent.add(g);
+        return g;
+      },
+
+      addCapsule(colorA, colorB, scale = 1) {
+        const g = new THREE.Group();
+        const geo = new THREE.CylinderGeometry(0.28, 0.28, 0.42, 12);
+        const m1 = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: colorA, roughness: 0.3 }));
+        m1.position.y = 0.21; m1.castShadow = true;
+        const c1 = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 8), new THREE.MeshStandardMaterial({ color: colorA, roughness: 0.3 }));
+        c1.position.y = 0.42;
+        const m2 = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: colorB, roughness: 0.3 }));
+        m2.position.y = -0.21; m2.castShadow = true;
+        const c2 = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 8), new THREE.MeshStandardMaterial({ color: colorB, roughness: 0.3 }));
+        c2.position.y = -0.42;
+        g.add(m1, c1, m2, c2);
+        g.scale.setScalar(scale);
+        return g;
+      },
+
+      buildPlaza() {
+        const p = PLAZA_CONFIG;
+        const group = new THREE.Group();
+        group.position.set(p.x, 0, p.z);
+        const base = this.makeHexBase(p.size, PALETTE.marble, PALETTE.shallowSea);
+        group.add(base);
+
+        // Compass dial
+        const dial = new THREE.Mesh(
+          new THREE.CylinderGeometry(2.1, 2.3, 0.16, 16),
+          new THREE.MeshStandardMaterial({ color: PALETTE.deepSea, metalness: 0.2, roughness: 0.4 })
+        );
+        dial.position.y = 1.12;
+        group.add(dial);
+        for (let i = 0; i < 4; i++) {
+          const arrow = new THREE.Mesh(
+            new THREE.ConeGeometry(0.28, 1.35, 4),
+            new THREE.MeshStandardMaterial({ color: PALETTE.gold, metalness: 0.5, roughness: 0.3 })
+          );
+          const a = (i * Math.PI) / 2;
+          arrow.rotation.x = Math.PI / 2;
+          arrow.rotation.z = -a;
+          arrow.position.set(Math.sin(a) * 1.15, 1.24, Math.cos(a) * 1.15);
+          group.add(arrow);
+        }
+
+        // 4 cardinal docks
+        for (let i = 0; i < 4; i++) {
+          const a = (i * Math.PI) / 2 + Math.PI / 4;
+          const dock = new THREE.Mesh(
+            new THREE.BoxGeometry(1.1, 0.22, 1.8),
+            new THREE.MeshStandardMaterial({ color: PALETTE.wood, flatShading: true })
+          );
+          dock.position.set(Math.sin(a) * (p.size * 0.96), 0.72, Math.cos(a) * (p.size * 0.96));
+          dock.rotation.y = a;
+          group.add(dock);
+        }
+
+        // Floating capsule emblem
+        const emblem = this.addCapsule(PALETTE.pharmBlue, PALETTE.warnOrange, 1.45);
+        emblem.position.set(0, 3.1, 0);
+        emblem.rotation.z = 0.45;
+        group.add(emblem);
+
+        // Hitbox
+        const hit = new THREE.Mesh(new THREE.CylinderGeometry(p.size, p.size, 3.2, 6), new THREE.MeshBasicMaterial({ visible: false }));
+        hit.position.y = 1.5;
+        hit.userData = { islandId: 'plaza' };
+        group.add(hit);
+        this.pickTargets.push(hit);
+
+        this.scene.add(group);
+        this.islandGroups['plaza'] = { group, animItems: [{ mesh: emblem, type: 'bobSpin', baseY: 3.1, speed: 1.0 }], basePos: new THREE.Vector3(0, 0, 0) };
+      },
+
+      buildAllIslands() {
+        ISLANDS.forEach(isl => {
+          const group = new THREE.Group();
+          group.position.set(isl.position.x, 0, isl.position.z);
+          const base = this.makeHexBase(isl.size, isl.topColor, isl.rimColor);
+          group.add(base);
+
+          const animItems = [];
+          this.decorateIsland(isl, group, animItems);
+
+          // Accessible breathing ring
+          const ringMat = new THREE.MeshBasicMaterial({ color: PALETTE.waterHL, transparent: true, opacity: 0.0, side: THREE.DoubleSide });
+          const ringMesh = new THREE.Mesh(new THREE.RingGeometry(isl.size * 1.04, isl.size * 1.24, 6), ringMat);
+          ringMesh.rotation.x = -Math.PI / 2;
+          ringMesh.rotation.z = Math.PI / 6;
+          ringMesh.position.y = 0.02;
+          group.add(ringMesh);
+
+          // Locked mist dome + 3D golden padlock
+          const mistMesh = new THREE.Mesh(
+            new THREE.SphereGeometry(isl.size * 0.96, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+            new THREE.MeshBasicMaterial({ color: 0xCBD5E1, transparent: true, opacity: 0.42, depthWrite: false })
+          );
+          mistMesh.position.y = 0.8;
+          mistMesh.visible = false;
+          group.add(mistMesh);
+
+          const lockGroup = new THREE.Group();
+          const lockBody = new THREE.Mesh(
+            new THREE.BoxGeometry(1.1, 0.9, 0.36),
+            new THREE.MeshStandardMaterial({ color: PALETTE.gold, metalness: 0.65, roughness: 0.25 })
+          );
+          const lockShackle = new THREE.Mesh(
+            new THREE.TorusGeometry(0.36, 0.11, 8, 16, Math.PI),
+            new THREE.MeshStandardMaterial({ color: PALETTE.gold, metalness: 0.7, roughness: 0.25 })
+          );
+          lockShackle.position.y = 0.45;
+          lockGroup.add(lockBody, lockShackle);
+          lockGroup.position.set(0, 3.6, 0);
+          lockGroup.visible = false;
+          group.add(lockGroup);
+          animItems.push({ mesh: lockGroup, type: 'bobSpin', baseY: 3.6, speed: 0.8 });
+
+          // Invisible hit collider
+          const hit = new THREE.Mesh(new THREE.CylinderGeometry(isl.size, isl.size, 4.2, 6), new THREE.MeshBasicMaterial({ visible: false }));
+          hit.position.y = 1.9;
+          hit.userData = { islandId: isl.id };
+          group.add(hit);
+          this.pickTargets.push(hit);
+
+          this.scene.add(group);
+          this.islandGroups[isl.id] = {
+            group, ringMesh, mistMesh, lockGroup, animItems,
+            basePos: new THREE.Vector3(isl.position.x, 0, isl.position.z)
+          };
+        });
+      },
+
+      decorateIsland(isl, g, animItems) {
+        const y0 = 1.05;
+        switch (isl.id) {
+          case 'pharmacology': {
+            // Dome physiology research center
+            const b = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.5, 1.1, 8), new THREE.MeshStandardMaterial({ color: 0xF5F8F4, flatShading: true }));
+            b.position.set(-0.6, y0 + 0.55, -0.4); b.castShadow = true; g.add(b);
+            const dome = new THREE.Mesh(new THREE.SphereGeometry(1.32, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: PALETTE.pharmBlue, flatShading: true }));
+            dome.position.set(-0.6, y0 + 1.08, -0.4); dome.castShadow = true; g.add(dome);
+            // Giant floating dual-color capsule
+            const cap = this.addCapsule(PALETTE.pharmBlue, 0xF2A36F, 1.0);
+            cap.position.set(-0.6, y0 + 3.2, -0.4); cap.rotation.z = 0.6; g.add(cap);
+            animItems.push({ mesh: cap, type: 'bobSpin', baseY: y0 + 3.2, speed: 1.1 });
+            // DNA double helix
+            const dna = new THREE.Group();
+            for (let i = 0; i < 10; i++) {
+              const a = i * 0.65;
+              const s1 = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), new THREE.MeshStandardMaterial({ color: 0x397F91 }));
+              const s2 = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), new THREE.MeshStandardMaterial({ color: 0xE9BF65 }));
+              s1.position.set(Math.cos(a) * 0.35, i * 0.22, Math.sin(a) * 0.35);
+              s2.position.set(-Math.cos(a) * 0.35, i * 0.22, -Math.sin(a) * 0.35);
+              dna.add(s1, s2);
+            }
+            dna.position.set(1.6, y0 + 0.2, -0.5); g.add(dna);
+            animItems.push({ mesh: dna, type: 'spinY', speed: 0.9 });
+            // Y-receptor + amber bottle + open textbook + tablets
+            const rec = new THREE.Group();
+            const rMat = new THREE.MeshStandardMaterial({ color: PALETTE.pharmPurple });
+            const st = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.7, 6), rMat); st.position.y = 0.35;
+            const arm1 = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.55, 6), rMat); arm1.position.set(-0.2, 0.85, 0); arm1.rotation.z = 0.6;
+            const arm2 = arm1.clone(); arm2.position.x = 0.2; arm2.rotation.z = -0.6;
+            rec.add(st, arm1, arm2); rec.position.set(1.3, y0, 1.3); g.add(rec);
+            const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.75, 10), new THREE.MeshStandardMaterial({ color: PALETTE.amber, transparent: true, opacity: 0.85 }));
+            bottle.position.set(-1.5, y0 + 0.38, 1.4); g.add(bottle);
+            const capB = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.18, 10), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+            capB.position.set(-1.5, y0 + 0.82, 1.4); g.add(capB);
+            const book = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.14, 0.65), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+            book.position.set(0.1, y0 + 0.08, 1.9); book.rotation.y = 0.25; g.add(book);
+            const tab = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.12, 14), new THREE.MeshStandardMaterial({ color: 0xF5F8F4 }));
+            tab.position.set(-0.7, y0 + 0.08, 2.0); g.add(tab);
+            // Research forest
+            this.addTree(g, -2.5, -1.2, PALETTE.deepGrass, 1.0);
+            this.addTree(g, -2.0, -2.3, PALETTE.grass, 0.85);
+            this.addTree(g, 0.8, -2.3, PALETTE.deepGrass, 0.9);
+            this.addTree(g, 2.4, 0.9, PALETTE.deepGrass, 0.8);
+            break;
+          }
+          case 'medicinal-chemistry': {
+            // Tech lab building
+            const lab = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.35, 1.7), new THREE.MeshStandardMaterial({ color: 0xEEF2FF, flatShading: true }));
+            lab.position.set(-0.7, y0 + 0.68, -0.5); lab.castShadow = true; g.add(lab);
+            const roof = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.22, 1.85), new THREE.MeshStandardMaterial({ color: PALETTE.pharmPurple }));
+            roof.position.set(-0.7, y0 + 1.45, -0.5); g.add(roof);
+            // Rotating benzene ring
+            const benz = new THREE.Group();
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.1, 6, 6), new THREE.MeshStandardMaterial({ color: PALETTE.techBlue, metalness: 0.3 }));
+            benz.add(ring);
+            for (let i = 0; i < 6; i++) {
+              const a = (i * Math.PI) / 3;
+              const atom = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), new THREE.MeshStandardMaterial({ color: PALETTE.pharmPurple }));
+              atom.position.set(Math.cos(a) * 0.85, Math.sin(a) * 0.85, 0);
+              benz.add(atom);
+            }
+            benz.position.set(1.3, y0 + 1.8, -0.3); g.add(benz);
+            animItems.push({ mesh: benz, type: 'spinY', speed: 0.85 });
+            // Crystal spires
+            const cryMat = new THREE.MeshStandardMaterial({ color: 0x8BAAD9, transparent: true, opacity: 0.82, flatShading: true });
+            const c1 = new THREE.Mesh(new THREE.ConeGeometry(0.4, 1.5, 5), cryMat); c1.position.set(-2.1, y0 + 0.75, 1.1); g.add(c1);
+            const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.0, 5), cryMat); c2.position.set(-1.6, y0 + 0.5, 1.5); g.add(c2);
+            // Beaker & flask
+            const beaker = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.65, 10), new THREE.MeshStandardMaterial({ color: 0x79A9D6, transparent: true, opacity: 0.7 }));
+            beaker.position.set(0.7, y0 + 0.33, 1.6); g.add(beaker);
+            const flask = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), new THREE.MeshStandardMaterial({ color: 0xC9BFE6, transparent: true, opacity: 0.78 }));
+            flask.position.set(1.5, y0 + 0.32, 1.4); g.add(flask);
+            break;
+          }
+          case 'pharmaceutical-analysis': {
+            // HPLC tower + LED
+            const tower = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.1, 0.9), new THREE.MeshStandardMaterial({ color: 0xE2E8F0, flatShading: true }));
+            tower.position.set(-1.1, y0 + 1.05, -0.7); tower.castShadow = true; g.add(tower);
+            const led = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.14, 0.1), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+            led.position.set(-1.1, y0 + 1.65, -0.22); g.add(led);
+            // Glass balance cabinet
+            const bal = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.95, 0.8), new THREE.MeshStandardMaterial({ color: 0xCFFAFE, transparent: true, opacity: 0.55 }));
+            bal.position.set(0.7, y0 + 0.48, -0.8); g.add(bal);
+            // Burette stand
+            const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.8, 6), new THREE.MeshStandardMaterial({ color: 0x64748B }));
+            rod.position.set(1.5, y0 + 0.9, 0.8); g.add(rod);
+            const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.05, 1.3, 8), new THREE.MeshStandardMaterial({ color: 0xE0F2FE, transparent: true, opacity: 0.8 }));
+            tube.position.set(1.25, y0 + 1.05, 0.8); g.add(tube);
+            // Spectrum board
+            const board = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.95, 0.12), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+            board.position.set(-0.2, y0 + 0.65, 1.5); board.rotation.y = 0.2; g.add(board);
+            const peak = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.55, 4), new THREE.MeshBasicMaterial({ color: 0x65B8B3 }));
+            peak.position.set(-0.2, y0 + 0.65, 1.58); g.add(peak);
+            break;
+          }
+          case 'pharmacognosy': {
+            // Transparent arched glass botanical greenhouse dome
+            const baseW = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.6, 0.45, 10), new THREE.MeshStandardMaterial({ color: PALETTE.wood }));
+            baseW.position.set(-0.4, y0 + 0.22, -0.5); g.add(baseW);
+            const glassDome = new THREE.Mesh(
+              new THREE.SphereGeometry(1.5, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+              new THREE.MeshStandardMaterial({ color: 0xE8F8F5, transparent: true, opacity: 0.46, roughness: 0.1 })
+            );
+            glassDome.position.set(-0.4, y0 + 0.4, -0.5); g.add(glassDome);
+            // Herbs inside greenhouse
+            this.addTree(g, -0.6, -0.7, PALETTE.grass, 0.72);
+            this.addTree(g, -0.1, -0.3, PALETTE.olive, 0.6);
+            // Herb forest & flower beds
+            this.addTree(g, -2.3, 0.6, PALETTE.olive, 0.95);
+            this.addTree(g, 1.8, -1.6, PALETTE.deepGrass, 1.0);
+            const bed = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.28, 0.9), new THREE.MeshStandardMaterial({ color: PALETTE.wood }));
+            bed.position.set(1.2, y0 + 0.14, 1.2); g.add(bed);
+            const flw = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24, 0), new THREE.MeshStandardMaterial({ color: 0xF2B5C4 }));
+            flw.position.set(1.0, y0 + 0.4, 1.2); g.add(flw);
+            const flw2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 0), new THREE.MeshStandardMaterial({ color: 0xE9BF65 }));
+            flw2.position.set(1.5, y0 + 0.4, 1.2); g.add(flw2);
+            // Wooden specimen frame board
+            const frame = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.85, 0.12), new THREE.MeshStandardMaterial({ color: PALETTE.warmBrown }));
+            frame.position.set(-1.3, y0 + 0.55, 1.6); frame.rotation.y = 0.4; g.add(frame);
+            break;
+          }
+          case 'tcm': {
+            // DISTINCT double-tier upturned eaves Chinese pavilion
+            const plat = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.25, 2.3), new THREE.MeshStandardMaterial({ color: 0xD6C7B2 }));
+            plat.position.set(-0.4, y0 + 0.12, -0.4); g.add(plat);
+            // 4 red-brown pillars
+            [[-1.1, -1.1], [0.3, -1.1], [-1.1, 0.3], [0.3, 0.3]].forEach(([px, pz]) => {
+              const p = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 1.3, 8), new THREE.MeshStandardMaterial({ color: PALETTE.terracotta }));
+              p.position.set(px, y0 + 0.8, pz); p.castShadow = true; g.add(p);
+            });
+            // Tier 1 & Tier 2 upturned eaves
+            const roof1 = new THREE.Mesh(new THREE.ConeGeometry(1.75, 0.65, 4), new THREE.MeshStandardMaterial({ color: PALETTE.warmBrown, flatShading: true }));
+            roof1.position.set(-0.4, y0 + 1.7, -0.4); roof1.rotation.y = Math.PI / 4; roof1.castShadow = true; g.add(roof1);
+            const roof2 = new THREE.Mesh(new THREE.ConeGeometry(1.1, 0.65, 4), new THREE.MeshStandardMaterial({ color: 0x6E4928, flatShading: true }));
+            roof2.position.set(-0.4, y0 + 2.35, -0.4); roof2.rotation.y = Math.PI / 4; roof2.castShadow = true; g.add(roof2);
+            const finial = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshStandardMaterial({ color: PALETTE.gold, metalness: 0.6 }));
+            finial.position.set(-0.4, y0 + 2.8, -0.4); g.add(finial);
+            // Warm amber lanterns
+            const lant1 = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshBasicMaterial({ color: 0xF5B041 }));
+            lant1.position.set(-1.3, y0 + 1.35, 0.5); g.add(lant1);
+            const lant2 = lant1.clone(); lant2.position.set(0.5, y0 + 1.35, 0.5); g.add(lant2);
+            // Baizi cabinet (medicine drawer wall with brass handles)
+            const cab = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.45, 0.55), new THREE.MeshStandardMaterial({ color: PALETTE.warmBrown }));
+            cab.position.set(1.85, y0 + 0.72, -0.9); cab.rotation.y = -0.35; g.add(cab);
+            for (let r = 0; r < 3; r++) {
+              for (let c = 0; c < 3; c++) {
+                const h = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 6), new THREE.MeshStandardMaterial({ color: PALETTE.gold, metalness: 0.7 }));
+                h.position.set(1.55 + c * 0.3, y0 + 0.38 + r * 0.38, -0.6); g.add(h);
+              }
+            }
+            // Big stone mortar & pestle
+            const mortar = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.3, 0.5, 10), new THREE.MeshStandardMaterial({ color: 0x7F8C8D, flatShading: true }));
+            mortar.position.set(1.4, y0 + 0.25, 1.2); g.add(mortar);
+            const pestle = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.06, 0.85, 8), new THREE.MeshStandardMaterial({ color: 0x95A5A6 }));
+            pestle.position.set(1.48, y0 + 0.65, 1.2); pestle.rotation.z = -0.45; g.add(pestle);
+            // Bamboo drying rack with hanging herbs
+            const rack = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 0.12), new THREE.MeshStandardMaterial({ color: 0xC2A878 }));
+            rack.position.set(-1.7, y0 + 0.95, 1.6); g.add(rack);
+            this.addTree(g, -2.5, -1.6, PALETTE.olive, 0.95);
+            break;
+          }
+          case 'pharmaceutics': {
+            // Cream-yellow & mint pharmaceutical factory
+            const fac = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.35, 1.7), new THREE.MeshStandardMaterial({ color: PALETTE.cream, flatShading: true }));
+            fac.position.set(-0.6, y0 + 0.68, -0.5); fac.castShadow = true; g.add(fac);
+            const fRoof = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.24, 1.8), new THREE.MeshStandardMaterial({ color: PALETTE.mint }));
+            fRoof.position.set(-0.6, y0 + 1.45, -0.5); g.add(fRoof);
+            // Animated tablet press
+            const press = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.65, 10), new THREE.MeshStandardMaterial({ color: PALETTE.pharmBlue }));
+            press.position.set(1.4, y0 + 0.95, -0.3); g.add(press);
+            animItems.push({ mesh: press, type: 'bob', baseY: y0 + 0.95, speed: 2.2, amp: 0.2 });
+            // Stratified emulsion jar
+            const jar1 = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.4, 10), new THREE.MeshStandardMaterial({ color: 0xF7E8BD }));
+            jar1.position.set(1.2, y0 + 0.2, 1.3); g.add(jar1);
+            const jar2 = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.35, 10), new THREE.MeshStandardMaterial({ color: 0x95D5B2 }));
+            jar2.position.set(1.2, y0 + 0.56, 1.3); g.add(jar2);
+            // Ointment tube & giant capsule
+            const cap = this.addCapsule(0xF7E8BD, PALETTE.mint, 0.85);
+            cap.position.set(-1.3, y0 + 0.6, 1.6); cap.rotation.z = Math.PI / 2.2; g.add(cap);
+            this.addTree(g, -2.5, -1.2, PALETTE.mint, 0.85);
+            break;
+          }
+          case 'biopharmaceutics': {
+            // PK center
+            const c = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.2, 1.0, 12), new THREE.MeshStandardMaterial({ color: PALETTE.lakeBlue, flatShading: true }));
+            c.position.set(-0.9, y0 + 0.5, -0.6); c.castShadow = true; g.add(c);
+            // 3D Cp-t curve monument
+            const mono = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.15, 0.25), new THREE.MeshStandardMaterial({ color: 0xF5F8F4 }));
+            mono.position.set(1.1, y0 + 0.65, -0.6); mono.rotation.y = -0.3; g.add(mono);
+            const pts = [new THREE.Vector3(-0.6, -0.35, 0.16), new THREE.Vector3(-0.25, 0.38, 0.16), new THREE.Vector3(0.2, 0.1, 0.16), new THREE.Vector3(0.65, -0.25, 0.16)];
+            const curve = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.06, 6, false), new THREE.MeshBasicMaterial({ color: PALETTE.pharmPurple }));
+            mono.add(curve);
+            // Vascular circulation arch + moving blood bead
+            const arch = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.16, 8, 20, Math.PI), new THREE.MeshStandardMaterial({ color: 0xE07A7A }));
+            arch.position.set(-0.1, y0 + 0.1, 1.3); g.add(arch);
+            const bead = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), new THREE.MeshBasicMaterial({ color: 0xF5F8F4 }));
+            bead.position.set(-0.1, y0 + 1.15, 1.3); g.add(bead);
+            animItems.push({ mesh: bead, type: 'archOrbit', cx: -0.1, cy: y0 + 0.1, cz: 1.3, r: 1.05, speed: 1.4 });
+            break;
+          }
+          case 'mistake-review': {
+            const book = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.28, 1.2), new THREE.MeshStandardMaterial({ color: 0xFFFFFF }));
+            book.position.set(0, y0 + 0.16, 0.2); book.rotation.y = 0.2; g.add(book);
+            const excl = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.1, 6), new THREE.MeshStandardMaterial({ color: 0xE0634F }));
+            excl.position.set(0.85, y0 + 0.85, -0.6); excl.rotation.x = Math.PI; g.add(excl);
+            animItems.push({ mesh: excl, type: 'bob', baseY: y0 + 0.85, speed: 1.8, amp: 0.18 });
+            const lens = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.08, 8, 16), new THREE.MeshStandardMaterial({ color: PALETTE.deepSea }));
+            lens.position.set(-0.55, y0 + 0.65, -0.2); lens.rotation.x = -0.5; g.add(lens);
+            break;
+          }
+          case 'mock-exam': {
+            const tower = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.2, 1.2), new THREE.MeshStandardMaterial({ color: 0xFAF3E0, flatShading: true }));
+            tower.position.set(-0.4, y0 + 1.1, -0.4); tower.castShadow = true; g.add(tower);
+            const spire = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.9, 4), new THREE.MeshStandardMaterial({ color: PALETTE.deepSea, flatShading: true }));
+            spire.position.set(-0.4, y0 + 2.65, -0.4); spire.rotation.y = Math.PI / 4; g.add(spire);
+            const clockFace = new THREE.Mesh(new THREE.CircleGeometry(0.38, 14), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+            clockFace.position.set(-0.4, y0 + 1.6, 0.22); g.add(clockFace);
+            // Golden bell
+            const bell = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.55, 10), new THREE.MeshStandardMaterial({ color: PALETTE.gold, metalness: 0.65, roughness: 0.25 }));
+            bell.position.set(1.1, y0 + 0.55, 0.6); g.add(bell);
+            break;
+          }
+          case 'encyclopedia': {
+            const lib = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.4, 1.1, 8), new THREE.MeshStandardMaterial({ color: 0xEEF4F8 }));
+            lib.position.set(-0.3, y0 + 0.55, -0.4); g.add(lib);
+            const dome = new THREE.Mesh(new THREE.SphereGeometry(1.25, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: PALETTE.pharmBlue }));
+            dome.position.set(-0.3, y0 + 1.08, -0.4); g.add(dome);
+            // Stacked giant books
+            [0x79A9D6, 0xF2A36F, 0x8FCB83].forEach((c, i) => {
+              const bk = new THREE.Mesh(new THREE.BoxGeometry(1.1 - i * 0.12, 0.24, 0.8), new THREE.MeshStandardMaterial({ color: c }));
+              bk.position.set(1.1, y0 + 0.14 + i * 0.24, 0.9); bk.rotation.y = i * 0.25; g.add(bk);
+            });
+            break;
+          }
+          case 'analytics': {
+            // Observatory dome
+            const obs = new THREE.Mesh(new THREE.SphereGeometry(0.95, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: PALETTE.deepSea }));
+            obs.position.set(-0.75, y0 + 0.6, -0.6); g.add(obs);
+            const baseO = new THREE.Mesh(new THREE.CylinderGeometry(0.98, 1.05, 0.65, 10), new THREE.MeshStandardMaterial({ color: 0xE2E8F0 }));
+            baseO.position.set(-0.75, y0 + 0.32, -0.6); g.add(baseO);
+            // 3D bar chart pillars
+            [0.6, 1.15, 0.85, 1.5].forEach((h, i) => {
+              const bar = new THREE.Mesh(new THREE.BoxGeometry(0.32, h, 0.32), new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? PALETTE.oceanTeal : PALETTE.gold }));
+              bar.position.set(0.3 + i * 0.44, y0 + h / 2, 0.8); g.add(bar);
+            });
+            break;
+          }
+          case 'achievement': {
+            // Hall of fame pillars + floating golden trophy
+            [[-1.0, -0.7], [1.0, -0.7], [-1.0, 0.7], [1.0, 0.7]].forEach(([px, pz]) => {
+              const col = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 1.35, 8), new THREE.MeshStandardMaterial({ color: PALETTE.marble }));
+              col.position.set(px, y0 + 0.68, pz); g.add(col);
+            });
+            const trophy = new THREE.Group();
+            const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.22, 0.65, 10), new THREE.MeshStandardMaterial({ color: PALETTE.gold, metalness: 0.7, roughness: 0.2 }));
+            const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.25, 0.4, 8), new THREE.MeshStandardMaterial({ color: PALETTE.gold, metalness: 0.7 }));
+            stem.position.y = -0.45; trophy.add(cup, stem);
+            trophy.position.set(0, y0 + 1.45, 0); g.add(trophy);
+            animItems.push({ mesh: trophy, type: 'bobSpin', baseY: y0 + 1.45, speed: 1.0 });
+            break;
+          }
+          case 'relaxation': {
+            // Pond + lotus pad + tea house + pink blossom tree
+            const pond = new THREE.Mesh(new THREE.CircleGeometry(1.1, 14), new THREE.MeshStandardMaterial({ color: PALETTE.oceanTeal, roughness: 0.2 }));
+            pond.rotation.x = -Math.PI / 2; pond.position.set(0.55, y0 + 0.04, 0.55); g.add(pond);
+            const hut = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.8, 1.0), new THREE.MeshStandardMaterial({ color: PALETTE.cream }));
+            hut.position.set(-0.9, y0 + 0.4, -0.6); g.add(hut);
+            const hRoof = new THREE.Mesh(new THREE.ConeGeometry(1.05, 0.65, 4), new THREE.MeshStandardMaterial({ color: PALETTE.warmBrown }));
+            hRoof.position.set(-0.9, y0 + 1.1, -0.6); hRoof.rotation.y = Math.PI / 4; g.add(hRoof);
+            this.addTree(g, 1.2, -0.9, PALETTE.softPink, 1.05);
+            this.addTree(g, -1.5, 1.1, PALETTE.grass, 0.8);
+            break;
+          }
+        }
+      },
+
+      buildRoutesAndBridges() {
+        const islandMap = {};
+        ISLANDS.forEach(i => islandMap[i.id] = i);
+
+        // Wooden/stone arch bridges inside clusters
+        const bridgeMat = new THREE.MeshStandardMaterial({ color: 0xE5D3B3, flatShading: true });
+        BRIDGES.forEach(([idA, idB]) => {
+          const a = islandMap[idA], b = islandMap[idB];
+          if (!a || !b) return;
+          const dx = b.position.x - a.position.x;
+          const dz = b.position.z - a.position.z;
+          const dist = Math.hypot(dx, dz);
+          const len = Math.max(2, dist - (a.size + b.size) * 0.72);
+          const br = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.16, len), bridgeMat);
+          br.position.set((a.position.x + b.position.x) / 2, 0.12, (a.position.z + b.position.z) / 2);
+          br.lookAt(b.position.x, 0.12, b.position.z);
+          this.scene.add(br);
+        });
+
+        // Dashed sea routes from Central Plaza to the 4 Cluster centers
+        const dashMat = new THREE.LineDashedMaterial({ color: 0xD7F2E9, dashSize: 0.9, gapSize: 0.7, transparent: true, opacity: 0.8 });
+        CLUSTERS.forEach(cl => {
+          const pts = [new THREE.Vector3(0, 0.06, 0), new THREE.Vector3(cl.center.x, 0.06, cl.center.z)];
+          const geo = new THREE.BufferGeometry().setFromPoints(pts);
+          const line = new THREE.Line(geo, dashMat);
+          line.computeLineDistances();
+          this.scene.add(line);
+        });
+      },
+
+      createLabels() {
+        const layer = document.getElementById('labels-layer');
+        layer.innerHTML = '';
+        this.labels = [];
+
+        // Cluster tags
+        CLUSTERS.forEach(cl => {
+          const el = document.createElement('div');
+          el.className = 'cluster-tag';
+          el.textContent = cl.name;
+          layer.appendChild(el);
+          this.labels.push({ el, pos: new THREE.Vector3(cl.center.x, 6.2, cl.center.z), type: 'cluster' });
+        });
+
+        // Plaza label
+        const pel = document.createElement('div');
+        pel.className = 'island-label plaza';
+        pel.innerHTML = `<div class="font-extrabold">🧭 ${PLAZA_CONFIG.name}</div><div class="text-[9px] text-amber-800">世界導航中心</div>`;
+        pel.onclick = (e) => { e.stopPropagation(); App.selectIsland('plaza'); };
+        layer.appendChild(pel);
+        this.labels.push({ el: pel, pos: new THREE.Vector3(0, 4.9, 0), type: 'plaza' });
+
+        // 13 Island labels
+        ISLANDS.forEach(isl => {
+          const el = document.createElement('div');
+          el.className = 'island-label';
+          el.dataset.id = isl.id;
+          el.onclick = (e) => { e.stopPropagation(); App.selectIsland(isl.id); };
+          layer.appendChild(el);
+          this.labels.push({ el, pos: new THREE.Vector3(isl.position.x, isl.size > 4 ? 4.8 : 4.2, isl.position.z), type: 'island', isl });
+        });
+        this.refreshLabelsText();
+      },
+
+      refreshLabelsText() {
+        this.labels.forEach(item => {
+          if (item.type !== 'island') return;
+          const isl = item.isl;
+          const unlocked = DB.isIslandUnlocked(isl);
+          item.el.classList.toggle('locked', !unlocked);
+          if (!unlocked) {
+            item.el.innerHTML = `<div class="font-bold">🔒 ${isl.name}</div><div class="text-[9px] text-slate-500">${isl.unlockReq.label}</div>`;
+          } else if (isl.kind === 'subject') {
+            const p = DB.getSubjectProgress(isl.subjectId);
+            const sub = p.totalQ === 0 ? '尚未匯入題庫' : `${p.uniqueDone}/${p.totalQ} 題 (${p.pct}%)`;
+            item.el.innerHTML = `<div class="font-bold">${isl.icon} ${isl.name}</div><div class="text-[9px] text-slate-600">${sub}</div>`;
+          } else {
+            const extra = isl.id === 'mistake-review' ? `待複習 ${DB.getActiveMistakesCount()} 題` : '輔助功能島';
+            item.el.innerHTML = `<div class="font-bold">${isl.icon} ${isl.name}</div><div class="text-[9px] text-slate-600">${extra}</div>`;
+          }
+        });
+      },
+
+      updateLockStates() {
+        ISLANDS.forEach(isl => {
+          const entry = this.islandGroups[isl.id];
+          if (!entry) return;
+          const unlocked = DB.isIslandUnlocked(isl);
+          entry.mistMesh.visible = !unlocked;
+          entry.lockGroup.visible = !unlocked;
+          entry.ringMesh.material.opacity = unlocked ? 0.35 : 0.0;
+        });
+        this.refreshLabelsText();
+      },
+
+      focus(x, z, dist = 24, height = 19) {
+        this.camTargetLook.set(x, 0.8, z);
+        this.camTargetPos.set(x, height, z + dist);
+        this.transitioning = true;
+      },
+
+      resetOverview() {
+        this.camTargetLook.set(0, 0, 1);
+        this.camTargetPos.set(0, 44, 58);
+        this.transitioning = true;
+      },
+
+      bindEvents() {
+        let downX = 0, downY = 0;
+        const dom = this.renderer.domElement;
+
+        dom.addEventListener('pointerdown', (e) => { downX = e.clientX; downY = e.clientY; });
+        dom.addEventListener('pointermove', (e) => {
+          if (e.buttons > 0) return;
+          const rect = dom.getBoundingClientRect();
+          this.mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          this.mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          this.raycaster.setFromCamera(this.mouse, this.camera);
+          const hits = this.raycaster.intersectObjects(this.pickTargets);
+          const newId = hits.length > 0 ? hits[0].object.userData.islandId : null;
+          if (newId !== this.hoveredId) {
+            this.hoveredId = newId;
+            dom.style.cursor = newId ? 'pointer' : 'grab';
+          }
+        });
+        dom.addEventListener('pointerup', (e) => {
+          if (Math.hypot(e.clientX - downX, e.clientY - downY) > 7) return;
+          const rect = dom.getBoundingClientRect();
+          this.mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          this.mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          this.raycaster.setFromCamera(this.mouse, this.camera);
+          const hits = this.raycaster.intersectObjects(this.pickTargets);
+          if (hits.length > 0) {
+            App.selectIsland(hits[0].object.userData.islandId);
+          } else {
+            App.closeInfoCard();
+          }
+        });
+      },
+
+      onResize() {
+        this.camera.aspect = window.innerWidth / window.innerHeight;
+        this.camera.updateProjectionMatrix();
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+      },
+
+      applyQuality() {
+        const q = DB.data.settings.quality;
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, q === 'high' ? 2 : q === 'low' ? 1 : 1.5));
+        this.renderer.shadowMap.enabled = q !== 'low';
+      },
+
+      animate() {
+        requestAnimationFrame(() => this.animate());
+        if (!this.active) return;
+
+        const dt = Math.min(this.clock.getDelta(), 0.05);
+        const t = this.clock.getElapsedTime();
+
+        if (this.oceanMat) this.oceanMat.uniforms.uTime.value = t;
+
+        if (this.transitioning) {
+          this.camera.position.lerp(this.camTargetPos, 0.08);
+          this.controls.target.lerp(this.camTargetLook, 0.08);
+          if (this.camera.position.distanceTo(this.camTargetPos) < 0.18) this.transitioning = false;
+        }
+        this.controls.update();
+
+        // Clouds drift
+        this.clouds.forEach(c => {
+          c.position.x += c.userData.speed;
+          if (c.position.x > 62) c.position.x = -62;
+        });
+
+        // Instanced floating particles
+        if (this.particles && DB.data.settings.quality !== 'low') {
+          const dummy = new THREE.Object3D();
+          this.particles.userData.seeds.forEach((s, i) => {
+            dummy.position.set(s.x, s.y + Math.sin(t * 1.1 + s.phase) * 0.45, s.z);
+            dummy.rotation.y = t * 0.6 + s.phase;
+            dummy.updateMatrix();
+            this.particles.setMatrixAt(i, dummy.matrix);
+          });
+          this.particles.instanceMatrix.needsUpdate = true;
+        }
+
+        // Island animations + hover highlight
+        Object.entries(this.islandGroups).forEach(([id, entry]) => {
+          const isHov = this.hoveredId === id || this.selectedId === id;
+          const targetScale = isHov ? 1.045 : 1.0;
+          entry.group.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.12);
+
+          if (entry.ringMesh && entry.ringMesh.material.opacity > 0.01) {
+            entry.ringMesh.material.opacity = 0.22 + (Math.sin(t * 2.2) * 0.5 + 0.5) * 0.28 + (isHov ? 0.25 : 0);
+          }
+
+          entry.animItems.forEach(a => {
+            if (a.type === 'bobSpin') {
+              a.mesh.position.y = a.baseY + Math.sin(t * 1.8 * a.speed) * 0.18;
+              a.mesh.rotation.y += dt * 0.7 * a.speed;
+            } else if (a.type === 'spinY') {
+              a.mesh.rotation.y += dt * 0.8 * a.speed;
+            } else if (a.type === 'bob') {
+              a.mesh.position.y = a.baseY + Math.sin(t * 2.0 * a.speed) * (a.amp || 0.15);
+            } else if (a.type === 'archOrbit') {
+              const ang = (t * a.speed) % Math.PI;
+              a.mesh.position.set(a.cx + Math.cos(ang) * a.r, a.cy + Math.sin(ang) * a.r, a.cz);
+            }
+          });
+        });
+
+        this.renderer.render(this.scene, this.camera);
+        this.updateLabelsScreenPos();
+      },
+
+      updateLabelsScreenPos() {
+        const layer = document.getElementById('labels-layer');
+        const show = DB.data.settings.showLabels;
+        layer.style.display = show ? 'block' : 'none';
+        if (!show) return;
+
+        const w = window.innerWidth, h = window.innerHeight;
+        this.labels.forEach(item => {
+          const p = item.pos.clone().project(this.camera);
+          if (p.z > 1) {
+            item.el.style.opacity = '0';
+            item.el.style.pointerEvents = 'none';
+            return;
+          }
+          item.el.style.opacity = '1';
+          item.el.style.pointerEvents = item.type === 'cluster' ? 'none' : 'auto';
+          item.el.style.left = `${(p.x * 0.5 + 0.5) * w}px`;
+          item.el.style.top = `${(-p.y * 0.5 + 0.5) * h}px`;
+        });
+      }
+    };
+
+    /* =========================================================================
+     * 6. APPLICATION CONTROLLER & INTERACTIVE LEARNING MODULES
+     * ========================================================================= */
+    const App = {
+      quizState: null,
+      mockTimer: null,
+      pomoTimer: null,
+      pomoSec: 1500,
+      breathTimer: null,
+
+      init() {
+        DB.load();
+        World3D.init();
+        this.refreshHUD();
+        if (DB.data.migratedFromV1) {
+          this.toast('已無損遷移舊版學習資料至 v2 資料庫（原 v1 資料保留）');
+        }
+        setTimeout(() => {
+          const ld = document.getElementById('loading-screen');
+          ld.style.opacity = '0';
+          setTimeout(() => ld.remove(), 450);
+        }, 420);
+      },
+
+      toast(msg) {
+        const box = document.getElementById('toast-box');
+        const el = document.createElement('div');
+        el.className = 'toast-enter glass-dark rounded-2xl px-4 py-2 text-xs font-bold shadow-lg';
+        el.textContent = msg;
+        box.appendChild(el);
+        setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 2800);
+      },
+
+      confirm(title, msg, onOk) {
+        const ov = document.getElementById('confirm-overlay');
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-msg').textContent = msg;
+        ov.classList.remove('hidden'); ov.classList.add('flex');
+        const close = () => { ov.classList.add('hidden'); ov.classList.remove('flex'); };
+        document.getElementById('confirm-cancel').onclick = close;
+        document.getElementById('confirm-ok').onclick = () => { close(); onOk(); };
+      },
+
+      refreshHUD() {
+        const totals = DB.getTotals();
+        const lv = Math.floor(DB.data.xp / 60) + 1;
+        const lvName = lv >= 5 ? '藥學領航員' : lv >= 3 ? '進階探索者' : '見習藥學生';
+        document.getElementById('hud-level').textContent = `Lv.${lv} ${lvName}`;
+        document.getElementById('hud-streak').textContent = DB.data.streak;
+        document.getElementById('hud-acc').textContent = totals.attempted > 0 ? `${totals.attempted} 題 / ${totals.accuracy}%` : '0 題 / 尚未開始';
+        document.getElementById('hud-nickname').textContent = DB.data.profile.nickname || '設定';
+        document.getElementById('btn-sound').textContent = DB.data.settings.sound ? '🔊' : '🔇';
+        document.getElementById('btn-labels').style.opacity = DB.data.settings.showLabels ? '1' : '0.5';
+
+        // Exam countdown
+        const cdWrap = document.getElementById('hud-countdown-wrap');
+        if (DB.data.profile.targetExamDate) {
+          const diff = Math.ceil((new Date(DB.data.profile.targetExamDate + 'T00:00:00') - new Date(todayStr() + 'T00:00:00')) / 86400000);
+          document.getElementById('hud-countdown').textContent = diff >= 0 ? `${diff} 天` : '已過期';
+          cdWrap.classList.remove('hidden');
+        } else {
+          cdWrap.classList.add('hidden');
+        }
+
+        // Global progress bar
+        const allQ = DB.allQuestions().length;
+        const uniq = Object.keys(DB.data.answeredUnique).length;
+        const pct = allQ > 0 ? Math.min(100, Math.round((uniq / allQ) * 100)) : 0;
+        document.getElementById('footer-progress-bar').style.width = `${pct}%`;
+        document.getElementById('footer-progress-txt').textContent = `${pct}%`;
+        document.getElementById('footer-mission').textContent = totals.attempted === 0
+          ? '🎯 任務：點擊藥理學島開始第 1 題作答'
+          : totals.attempted < 3
+            ? `🎯 任務：再答 ${3 - totals.attempted} 題解鎖模擬考試島`
+            : `✅ 已完成 ${uniq}/${allQ} 題｜XP ${DB.data.xp}`;
+
+        if (World3D.scene) World3D.updateLockStates();
+      },
+
+      resetOverview() { AudioFX.play('click'); World3D.resetOverview(); this.closeInfoCard(); },
+      focusPlaza() { AudioFX.play('click'); World3D.focus(0, 0, 20, 15); this.selectIsland('plaza'); },
+      focusCluster(cid) {
+        AudioFX.play('click');
+        const cl = CLUSTERS.find(c => c.id === cid);
+        if (cl) World3D.focus(cl.center.x, cl.center.z, 26, 21);
+      },
+      toggleLabels() {
+        DB.data.settings.showLabels = !DB.data.settings.showLabels;
+        DB.save();
+        AudioFX.play('click');
+      },
+      toggleSound() {
+        DB.data.settings.sound = !DB.data.settings.sound;
+        if (!DB.data.settings.sound) AudioFX.toggleOcean(false);
+        DB.save();
+      },
+
+      selectIsland(id) {
+        AudioFX.play('click');
+        World3D.selectedId = id;
+        const card = document.getElementById('info-card');
+        if (id === 'plaza') {
+          World3D.focus(0, 0, 20, 15);
+          const totals = DB.getTotals();
+          const allQ = DB.allQuestions().length;
+          const uniq = Object.keys(DB.data.answeredUnique).length;
+          const pct = allQ > 0 ? Math.round((uniq / allQ) * 100) : 0;
+          document.getElementById('ic-cluster').textContent = '世界導航中心';
+          document.getElementById('ic-title').textContent = `🧭 ${PLAZA_CONFIG.name}`;
+          document.getElementById('ic-en').textContent = PLAZA_CONFIG.englishName;
+          document.getElementById('ic-desc').textContent = PLAZA_CONFIG.desc;
+          document.getElementById('ic-status-badge').className = 'mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800';
+          document.getElementById('ic-status-badge').textContent = '✨ 導航中心（非第 14 座學習島）';
+          document.getElementById('ic-stats').innerHTML = `
+            <div class="bg-white/75 rounded-2xl p-2"><div class="text-[10px] text-slate-500">總題數</div><div class="font-extrabold text-sm">${allQ}</div></div>
+            <div class="bg-white/75 rounded-2xl p-2"><div class="text-[10px] text-slate-500">累計作答</div><div class="font-extrabold text-sm">${totals.attempted}</div></div>
+            <div class="bg-white/75 rounded-2xl p-2"><div class="text-[10px] text-slate-500">正確率</div><div class="font-extrabold text-sm">${totals.accuracy !== null ? totals.accuracy + '%' : '--'}</div></div>`;
+          document.getElementById('ic-progress-pct').textContent = `${pct}%`;
+          document.getElementById('ic-progress-bar').style.width = `${pct}%`;
+          document.getElementById('ic-actions').innerHTML = `
+            <button onclick="App.openUtility('analytics')" class="w-full py-2.5 rounded-2xl bg-[#397F91] text-white text-xs font-bold shadow hover:opacity-95">📊 開啟學習統計總覽</button>
+            <button onclick="App.openUtility('encyclopedia')" class="w-full py-2 rounded-2xl bg-white text-[#1f4550] text-xs font-bold border border-slate-200 hover:bg-slate-50">📚 前往知識百科（含封存 p4）</button>`;
+        } else {
+          const isl = ISLANDS.find(i => i.id === id);
+          if (!isl) return;
+          const cl = CLUSTERS.find(c => c.id === isl.clusterId);
+          const unlocked = DB.isIslandUnlocked(isl);
+          World3D.focus(isl.position.x, isl.position.z, 18, 14);
+          document.getElementById('ic-cluster').textContent = cl ? cl.name : '';
+          document.getElementById('ic-title').textContent = `${isl.icon} ${isl.name}`;
+          document.getElementById('ic-en').textContent = isl.englishName;
+          document.getElementById('ic-desc').textContent = isl.desc;
+
+          if (!unlocked) {
+            document.getElementById('ic-status-badge').className = 'mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-200 text-slate-700';
+            document.getElementById('ic-status-badge').textContent = `🔒 未解鎖：${isl.unlockReq.label}`;
+          } else {
+            document.getElementById('ic-status-badge').className = 'mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800';
+            document.getElementById('ic-status-badge').textContent = '🟢 已解鎖・可進入學習';
+          }
+
+          if (isl.kind === 'subject') {
+            const p = DB.getSubjectProgress(isl.subjectId);
+            document.getElementById('ic-stats').innerHTML = `
+              <div class="bg-white/75 rounded-2xl p-2"><div class="text-[10px] text-slate-500">題目總數</div><div class="font-extrabold text-sm">${p.totalQ}</div></div>
+              <div class="bg-white/75 rounded-2xl p-2"><div class="text-[10px] text-slate-500">已完成</div><div class="font-extrabold text-sm">${p.uniqueDone}</div></div>
+              <div class="bg-white/75 rounded-2xl p-2"><div class="text-[10px] text-slate-500">正確率</div><div class="font-extrabold text-sm">${p.accuracy !== null ? p.accuracy + '%' : '尚未開始'}</div></div>`;
+            document.getElementById('ic-progress-pct').textContent = `${p.pct}%`;
+            document.getElementById('ic-progress-bar').style.width = `${p.pct}%`;
+            document.getElementById('ic-actions').innerHTML = `
+              <button onclick="App.openSubjectQuiz('${isl.subjectId}')" class="w-full py-2.5 rounded-2xl bg-[#397F91] text-white text-xs font-bold shadow hover:opacity-95">${p.totalQ > 0 ? '📝 進入刷題練習' : '➕ 新增個人題目 / 查看空狀態'}</button>
+              <button onclick="App.openSubjectNotes('${isl.subjectId}')" class="w-full py-2 rounded-2xl bg-white text-[#1f4550] text-xs font-bold border border-slate-200 hover:bg-slate-50">📘 筆記與重點翻卡</button>`;
+          } else {
+            const totals = DB.getTotals();
+            document.getElementById('ic-stats').innerHTML = `
+              <div class="bg-white/75 rounded-2xl p-2"><div class="text-[10px] text-slate-500">累計作答</div><div class="font-extrabold text-sm">${totals.attempted}</div></div>
+              <div class="bg-white/75 rounded-2xl p-2"><div class="text-[10px] text-slate-500">待複習錯題</div><div class="font-extrabold text-sm">${DB.getActiveMistakesCount()}</div></div>
+              <div class="bg-white/75 rounded-2xl p-2"><div class="text-[10px] text-slate-500">模考次數</div><div class="font-extrabold text-sm">${DB.data.mockHistory.length}</div></div>`;
+            document.getElementById('ic-progress-pct').textContent = unlocked ? '已開啟' : '鎖定中';
+            document.getElementById('ic-progress-bar').style.width = unlocked ? '100%' : '0%';
+            document.getElementById('ic-actions').innerHTML = unlocked
+              ? `<button onclick="App.openUtility('${isl.utilityId}')" class="w-full py-2.5 rounded-2xl bg-[#397F91] text-white text-xs font-bold shadow hover:opacity-95">🚀 進入 ${isl.name}</button>`
+              : `<button onclick="App.openSettings()" class="w-full py-2.5 rounded-2xl bg-slate-200 text-slate-700 text-xs font-bold">🔓 未達條件（可於設定開啟導覽預覽）</button>`;
+          }
+        }
+        card.classList.remove('translate-y-6', 'opacity-0', 'pointer-events-none');
+      },
+
+      closeInfoCard() {
+        World3D.selectedId = null;
+        document.getElementById('info-card').classList.add('translate-y-6', 'opacity-0', 'pointer-events-none');
+      },
+
+      openModal(title, sub, html) {
+        this.clearTimers();
+        document.getElementById('modal-title').textContent = title;
+        document.getElementById('modal-sub').textContent = sub || '';
+        document.getElementById('modal-body').innerHTML = html;
+        const ov = document.getElementById('modal-overlay');
+        ov.classList.remove('hidden'); ov.classList.add('flex');
+      },
+
+      closeModal() {
+        this.clearTimers();
+        AudioFX.toggleOcean(false);
+        const ov = document.getElementById('modal-overlay');
+        ov.classList.add('hidden'); ov.classList.remove('flex');
+      },
+
+      clearTimers() {
+        if (this.mockTimer) { clearInterval(this.mockTimer); this.mockTimer = null; }
+        if (this.pomoTimer) { clearInterval(this.pomoTimer); this.pomoTimer = null; }
+        if (this.breathTimer) { clearInterval(this.breathTimer); this.breathTimer = null; }
+      },
+
+      /* ---------- Subject Quiz ---------- */
+      openSubjectQuiz(subjectId) {
+        const list = DB.allQuestions().filter(q => q.subjectId === subjectId);
+        const name = SUBJECT_LABELS[subjectId] || subjectId;
+        if (list.length === 0) {
+          this.openModal(`${name}｜題庫狀態`, '誠實資料原則：尚未匯入已驗證題庫', `
+            <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs text-amber-900 mb-4">
+              <b>目前為 0 題（尚未匯入已驗證題庫）</b>。為確保專業正確性，系統不捏造未驗證題目。您可以在下方新增個人練習題，將儲存在您的瀏覽器中。
+            </div>
+            ${this.renderAddQuestionForm(subjectId)}
+          `);
+          return;
+        }
+        this.quizState = { mode: 'practice', title: `${name}・刷題練習`, list, idx: 0, selected: null, subjectId };
+        this.renderQuizView();
+      },
+
+      renderQuizView() {
+        const st = this.quizState;
+        const q = st.list[st.idx];
+        const opts = q.options.map((opt, i) => {
+          let cls = 'bg-white border-slate-200 hover:border-[#397F91] text-slate-800';
+          if (st.selected !== null) {
+            if (i === q.answer) cls = 'bg-emerald-50 border-emerald-500 text-emerald-900';
+            else if (i === st.selected) cls = 'bg-rose-50 border-rose-400 text-rose-900';
+            else cls = 'bg-white border-slate-200 opacity-60';
+          }
+          return `<button ${st.selected !== null ? 'disabled' : ''} onclick="App.answerQuiz(${i})" class="w-full text-left p-3.5 rounded-2xl border-2 font-medium text-xs sm:text-sm transition ${cls}">${escapeHtml(opt)}</button>`;
+        }).join('');
+
+        const fb = st.selected !== null ? `
+          <div class="mt-4 p-4 rounded-2xl border ${st.selected === q.answer ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200'} text-xs leading-relaxed">
+            <div class="font-extrabold mb-1">${st.selected === q.answer ? '✅ 答對了！XP +15' : '❌ 答錯了，已自動加入錯題複習島！XP +5'}</div>
+            <div class="text-slate-700"><b>解析：</b>${escapeHtml(q.explanation)}</div>
+            <div class="mt-3 flex flex-wrap gap-2">
+              ${st.idx + 1 < st.list.length
+                ? `<button onclick="App.nextQuiz()" class="px-4 py-2 rounded-xl bg-[#397F91] text-white font-bold">下一題 →</button>`
+                : `<button onclick="App.openSubjectQuiz('${st.subjectId}')" class="px-4 py-2 rounded-xl bg-[#5D9E69] text-white font-bold">重新練習</button>`}
+              <button onclick="App.openUtility('mistake-review')" class="px-4 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-700">前往錯題本</button>
+            </div>
+          </div>` : '';
+
+        this.openModal(st.title, `第 ${st.idx + 1} / ${st.list.length} 題｜來源：${q.source || '自訂題目'}`, `
+          <div class="flex flex-wrap gap-1.5 mb-3">
+            <span class="px-2 py-0.5 rounded-full bg-[#397F91]/15 text-[#397F91] text-[10px] font-bold">${SUBJECT_LABELS[q.subjectId] || q.subjectId}</span>
+            ${(q.tags || []).map(t => `<span class="px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-600 text-[10px] font-semibold">#${escapeHtml(t)}</span>`).join('')}
+          </div>
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+            <div class="text-sm sm:text-base font-bold text-slate-800 leading-relaxed mb-4">${escapeHtml(q.stem)}</div>
+            <div class="space-y-2.5">${opts}</div>
+          </div>
+          ${fb}
+        `);
+      },
+
+      answerQuiz(i) {
+        const st = this.quizState;
+        st.selected = i;
+        const ok = DB.recordAnswer(st.list[st.idx], i);
+        AudioFX.play(ok ? 'ok' : 'err');
+        this.renderQuizView();
+      },
+      nextQuiz() {
+        this.quizState.idx += 1;
+        this.quizState.selected = null;
+        this.renderQuizView();
+      },
+
+      renderAddQuestionForm(defaultSubject) {
+        const opts = Object.entries(SUBJECT_LABELS).map(([k, v]) => `<option value="${k}" ${k === defaultSubject ? 'selected' : ''}>${v}</option>`).join('');
+        return `
+          <form onsubmit="App.submitCustomQuestion(event)" class="bg-white rounded-2xl p-4 border border-slate-200 space-y-3 text-xs">
+            <div class="font-extrabold text-sm text-[#1f4550]">➕ 新增個人練習題（本機儲存）</div>
+            <div><label class="font-bold block mb-1">科目</label><select name="subjectId" class="w-full p-2 rounded-xl border border-slate-200">${opts}</select></div>
+            <div><label class="font-bold block mb-1">題幹</label><textarea name="stem" required rows="2" class="w-full p-2 rounded-xl border border-slate-200" placeholder="輸入題目內容…"></textarea></div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input name="optA" required placeholder="A. 選項" class="p-2 rounded-xl border border-slate-200" />
+              <input name="optB" required placeholder="B. 選項" class="p-2 rounded-xl border border-slate-200" />
+              <input name="optC" required placeholder="C. 選項" class="p-2 rounded-xl border border-slate-200" />
+              <input name="optD" required placeholder="D. 選項" class="p-2 rounded-xl border border-slate-200" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div><label class="font-bold block mb-1">正解</label><select name="answer" class="w-full p-2 rounded-xl border border-slate-200"><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select></div>
+              <div><label class="font-bold block mb-1">來源備註</label><input name="source" placeholder="如：個人筆記整理" class="w-full p-2 rounded-xl border border-slate-200" /></div>
+            </div>
+            <div><label class="font-bold block mb-1">解析</label><textarea name="explanation" rows="2" class="w-full p-2 rounded-xl border border-slate-200" placeholder="詳解說明…"></textarea></div>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-[#397F91] text-white font-bold">儲存題目</button>
+          </form>`;
+      },
+
+      submitCustomQuestion(e) {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const q = {
+          id: 'cq-' + Date.now(),
+          subjectId: fd.get('subjectId'),
+          source: fd.get('source') || '個人自訂題目',
+          stem: fd.get('stem'),
+          options: [`A. ${fd.get('optA')}`, `B. ${fd.get('optB')}`, `C. ${fd.get('optC')}`, `D. ${fd.get('optD')}`],
+          answer: Number(fd.get('answer')),
+          explanation: fd.get('explanation') || '尚未填寫解析。',
+          tags: ['個人題庫']
+        };
+        DB.data.customQuestions.push(q);
+        DB.save();
+        AudioFX.play('ok');
+        this.toast('已新增個人題目！');
+        this.openSubjectQuiz(q.subjectId);
+      },
+
+      /* ---------- Subject Notes & Flashcards ---------- */
+      openSubjectNotes(subjectId) {
+        const name = SUBJECT_LABELS[subjectId] || subjectId;
+        const notes = DB.allNotes().filter(n => n.subjectId === subjectId);
+        const kps = ORIGINAL_KEYPOINTS.filter(k => k.subjectId === subjectId);
+
+        const notesHtml = notes.length ? notes.map(n => {
+          const fav = DB.data.favoriteNotes.includes(n.id);
+          return `
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 mb-3">
+              <div class="flex justify-between items-start gap-2">
+                <div>
+                  <div class="font-bold text-sm text-slate-800">${escapeHtml(n.title)}</div>
+                  <div class="text-[10px] text-slate-500">來源：${escapeHtml(n.source || '個人筆記')}</div>
+                </div>
+                <button onclick="DB.toggleFavNote('${n.id}');App.openSubjectNotes('${subjectId}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border ${fav ? 'bg-amber-50 border-amber-300 text-amber-700' : 'bg-slate-50 border-slate-200 text-slate-500'}">${fav ? '⭐ 已收藏' : '☆ 收藏'}</button>
+              </div>
+              ${n.mnemonic ? `<div class="mt-2 p-2.5 rounded-xl bg-amber-50 text-xs text-amber-900 font-semibold">💡 ${escapeHtml(n.mnemonic)}</div>` : ''}
+              <pre class="mt-2 whitespace-pre-wrap font-sans text-xs text-slate-700 leading-relaxed">${escapeHtml(n.content)}</pre>
+            </div>`;
+        }).join('') : `<div class="bg-slate-100 rounded-2xl p-4 text-xs text-slate-600 mb-3">此科目尚無內建筆記，可至下方或知識百科島新增個人筆記。</div>`;
+
+        const kpsHtml = kps.length ? kps.map(k => `
+          <div onclick="this.querySelector('.kp-b').classList.toggle('hidden');this.querySelector('.kp-f').classList.toggle('hidden')" class="cursor-pointer bg-gradient-to-br from-[#F7E8BD] to-[#fff8e6] border border-[#E9BF65] rounded-2xl p-4 text-center">
+            <div class="text-[10px] font-bold text-amber-700 mb-1">點擊翻面・${escapeHtml(k.source)}</div>
+            <div class="kp-f font-bold text-xs text-slate-800">${escapeHtml(k.front)}</div>
+            <div class="kp-b hidden font-bold text-xs text-[#1f4550]">${escapeHtml(k.back)}</div>
+          </div>`).join('') : '';
+
+        this.openModal(`${name}・筆記與重點翻卡`, `筆記 ${notes.length} 篇｜重點翻卡 ${kps.length} 張`, `
+          <div class="mb-4">${notesHtml}</div>
+          ${kpsHtml ? `<div class="font-extrabold text-sm text-[#1f4550] mb-2">🗂️ 重點翻卡</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">${kpsHtml}</div>` : ''}
+          ${this.renderAddNoteForm(subjectId)}
+        `);
+      },
+
+      renderAddNoteForm(defaultSubject) {
+        const opts = Object.entries(SUBJECT_LABELS).map(([k, v]) => `<option value="${k}" ${k === defaultSubject ? 'selected' : ''}>${v}</option>`).join('');
+        return `
+          <form onsubmit="App.submitCustomNote(event)" class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2.5 text-xs">
+            <div class="font-extrabold text-sm text-[#1f4550]">➕ 新增個人筆記</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <select name="subjectId" class="p-2 rounded-xl border border-slate-200">${opts}</select>
+              <input name="title" required placeholder="筆記標題" class="p-2 rounded-xl border border-slate-200" />
+            </div>
+            <input name="mnemonic" placeholder="記憶口訣（選填）" class="w-full p-2 rounded-xl border border-slate-200" />
+            <textarea name="content" required rows="3" placeholder="筆記內容…" class="w-full p-2 rounded-xl border border-slate-200"></textarea>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-[#5D9E69] text-white font-bold">儲存筆記</button>
+          </form>`;
+      },
+
+      submitCustomNote(e) {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const n = {
+          id: 'cn-' + Date.now(),
+          subjectId: fd.get('subjectId'),
+          source: '個人自訂筆記',
+          title: fd.get('title'),
+          mnemonic: fd.get('mnemonic') || '',
+          content: fd.get('content'),
+          tags: ['個人筆記']
+        };
+        DB.data.customNotes.push(n);
+        DB.save();
+        AudioFX.play('ok');
+        this.toast('已新增個人筆記！');
+        this.openSubjectNotes(n.subjectId);
+      },
+
+      /* ---------- 6 Utility Islands ---------- */
+      openUtility(id) {
+        switch (id) {
+          case 'mistake-review': return this.openMistakeReview('all');
+          case 'mock-exam': return this.openMockExamSetup();
+          case 'encyclopedia': return this.openEncyclopedia('', 'all');
+          case 'analytics': return this.openAnalytics();
+          case 'achievement': return this.openAchievements();
+          case 'relaxation': return this.openRelaxation();
+        }
+      },
+
+      // 1. Mistake Review
+      openMistakeReview(filterSubj = 'all') {
+        const allQ = DB.allQuestions();
+        const entries = Object.entries(DB.data.mistakes).map(([qid, m]) => ({ q: allQ.find(x => x.id === qid), m })).filter(x => x.q);
+        const filtered = entries.filter(x => filterSubj === 'all' || x.q.subjectId === filterSubj);
+        const active = filtered.filter(x => !x.m.mastered);
+
+        const opts = `<option value="all" ${filterSubj === 'all' ? 'selected' : ''}>全部科目 (${entries.length})</option>` +
+          Object.entries(SUBJECT_LABELS).map(([k, v]) => `<option value="${k}" ${filterSubj === k ? 'selected' : ''}>${v}</option>`).join('');
+
+        const rows = filtered.length ? filtered.map(({ q, m }) => `
+          <div class="bg-white rounded-2xl p-3.5 border ${m.mastered ? 'border-emerald-200 opacity-75' : 'border-rose-200'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="text-xs min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">${SUBJECT_LABELS[q.subjectId] || q.subjectId}</span>
+                <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">錯誤 ${m.wrongCount} 次</span>
+                ${m.mastered ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">已掌握</span>' : ''}
+              </div>
+              <div class="font-bold text-slate-800">${escapeHtml(q.stem)}</div>
+            </div>
+            <div class="flex gap-1.5 shrink-0">
+              <button onclick="App.retrySingleQuestion('${q.id}')" class="px-3 py-1.5 rounded-xl bg-[#397F91] text-white text-[11px] font-bold">重做</button>
+              <button onclick="App.toggleMastered('${q.id}','${filterSubj}')" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-[11px] font-bold">${m.mastered ? '取消掌握' : '標記已掌握'}</button>
+            </div>
+          </div>`).join('') : `<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-500">目前沒有符合條件的錯題紀錄！答錯的題目會自動出現在這裡。</div>`;
+
+        this.openModal('📝 錯題複習島', `待複習 ${active.length} 題｜總錯題紀錄 ${entries.length} 題`, `
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <select onchange="App.openMistakeReview(this.value)" class="p-2 rounded-xl border border-slate-200 text-xs bg-white">${opts}</select>
+            ${active.length ? `<button onclick="App.retryAllMistakes('${filterSubj}')" class="px-4 py-2 rounded-xl bg-[#F2A36F] text-white text-xs font-bold">一鍵重刷未掌握錯題 (${active.length})</button>` : ''}
+          </div>
+          <div class="space-y-2.5">${rows}</div>
+        `);
+      },
+      retrySingleQuestion(qid) {
+        const q = DB.allQuestions().find(x => x.id === qid);
+        if (!q) return;
+        this.quizState = { mode: 'practice', title: '錯題重做', list: [q], idx: 0, selected: null, subjectId: q.subjectId };
+        this.renderQuizView();
+      },
+      retryAllMistakes(filterSubj) {
+        const allQ = DB.allQuestions();
+        const list = Object.entries(DB.data.mistakes).filter(([, m]) => !m.mastered).map(([qid]) => allQ.find(x => x.id === qid)).filter(q => q && (filterSubj === 'all' || q.subjectId === filterSubj));
+        if (!list.length) return;
+        this.quizState = { mode: 'practice', title: '錯題總複習', list, idx: 0, selected: null, subjectId: list[0].subjectId };
+        this.renderQuizView();
+      },
+      toggleMastered(qid, filterSubj) {
+        if (DB.data.mistakes[qid]) {
+          DB.data.mistakes[qid].mastered = !DB.data.mistakes[qid].mastered;
+          DB.save();
+          this.openMistakeReview(filterSubj);
+        }
+      },
+
+      // 2. Mock Exam
+      openMockExamSetup() {
+        const hist = DB.data.mockHistory.slice().reverse().slice(0, 5).map(h => `
+          <div class="flex items-center justify-between py-2 border-b border-slate-100 text-xs">
+            <span>${new Date(h.ts).toLocaleString('zh-TW')}｜${h.total} 題</span>
+            <span class="font-bold text-[#397F91]">${h.correct}/${h.total} (${h.score}分)</span>
+          </div>`).join('') || '<div class="text-xs text-slate-500 py-2">尚無模考紀錄。</div>';
+
+        const scopeChecks = Object.entries(SUBJECT_LABELS).map(([k, v]) => {
+          const cnt = DB.allQuestions().filter(q => q.subjectId === k).length;
+          return `<label class="flex items-center gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"><input type="checkbox" name="scope" value="${k}" ${cnt > 0 ? 'checked' : ''} /> <span>${v} <span class="text-slate-400">(${cnt}題)</span></span></label>`;
+        }).join('');
+
+        this.openModal('⏱️ 模擬考試島', '自訂範圍（含封存 legacy-law）、題數與倒數計時', `
+          <form onsubmit="App.startMockExam(event)" class="bg-white rounded-2xl p-4 border border-slate-200 space-y-4 mb-4">
+            <div><div class="font-bold text-xs mb-2">1. 選擇考試範圍</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${scopeChecks}</div></div>
+            <div class="grid grid-cols-2 gap-3 text-xs">
+              <div><label class="font-bold block mb-1">2. 題數上限</label><input type="number" name="limit" min="1" max="50" value="6" class="w-full p-2 rounded-xl border border-slate-200" /></div>
+              <div><label class="font-bold block mb-1">3. 限時（分鐘）</label><input type="number" name="mins" min="1" max="60" value="5" class="w-full p-2 rounded-xl border border-slate-200" /></div>
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-2xl bg-[#397F91] text-white text-xs font-bold shadow">🚀 開始模擬考試</button>
+          </form>
+          <div class="bg-white rounded-2xl p-4 border border-slate-200">
+            <div class="font-extrabold text-sm text-[#1f4550] mb-2">📜 歷次模考紀錄</div>
+            ${hist}
+          </div>
+        `);
+      },
+      startMockExam(e) {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const scopes = fd.getAll('scope');
+        const limit = Math.max(1, Number(fd.get('limit')) || 6);
+        const mins = Math.max(1, Number(fd.get('mins')) || 5);
+        const pool = DB.allQuestions().filter(q => scopes.includes(q.subjectId));
+        if (!pool.length) { this.toast('所選範圍目前沒有題目！'); return; }
+        const shuffled = pool.slice().sort(() => Math.random() - 0.5).slice(0, limit);
+        this.mockSession = { list: shuffled, answers: {}, remaining: mins * 60, totalSec: mins * 60, scopes };
+        this.renderMockRunning();
+        this.mockTimer = setInterval(() => {
+          this.mockSession.remaining -= 1;
+          const el = document.getElementById('mock-clock');
+          if (el) {
+            const m = Math.floor(Math.max(0, this.mockSession.remaining) / 60);
+            const s = Math.max(0, this.mockSession.remaining) % 60;
+            el.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+          }
+          if (this.mockSession.remaining <= 0) this.finishMockExam();
+        }, 1000);
+      },
+      renderMockRunning() {
+        const ms = this.mockSession;
+        const m = Math.floor(ms.remaining / 60), s = ms.remaining % 60;
+        const qsHtml = ms.list.map((q, qi) => `
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 mb-3 text-xs">
+            <div class="font-bold text-slate-800 mb-2">${qi + 1}. ${escapeHtml(q.stem)} <span class="text-[10px] text-slate-400">[${SUBJECT_LABELS[q.subjectId]}]</span></div>
+            <div class="space-y-1.5">
+              ${q.options.map((opt, oi) => `<label class="flex items-center gap-2 p-2 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50"><input type="radio" name="mq-${qi}" value="${oi}" ${ms.answers[qi] === oi ? 'checked' : ''} onchange="App.mockSession.answers[${qi}]=${oi}" /><span>${escapeHtml(opt)}</span></label>`).join('')}
+            </div>
+          </div>`).join('');
+        this.openModal('⏱️ 模擬考試進行中', `共 ${ms.list.length} 題｜請於時間內作答`, `
+          <div class="sticky top-0 z-10 bg-[#1f4550] text-white rounded-2xl px-4 py-2 mb-3 flex items-center justify-between text-xs font-bold">
+            <span>剩餘時間：<span id="mock-clock" class="text-[#E9BF65]">${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}</span></span>
+            <button onclick="App.finishMockExam()" class="px-3 py-1 rounded-xl bg-[#E9BF65] text-slate-900 font-extrabold">交卷計分</button>
+          </div>
+          ${qsHtml}
+        `);
+      },
+      finishMockExam() {
+        this.clearTimers();
+        const ms = this.mockSession;
+        let correct = 0;
+        const reviewHtml = ms.list.map((q, qi) => {
+          const sel = ms.answers[qi];
+          const ok = sel === q.answer;
+          if (sel !== undefined) DB.recordAnswer(q, sel);
+          if (ok) correct += 1;
+          return `<div class="p-3 rounded-2xl border ${ok ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200'} text-xs mb-2">
+            <div class="font-bold">${qi + 1}. ${ok ? '✅' : '❌'} ${escapeHtml(q.stem)}</div>
+            <div class="mt-1 text-slate-700">正解：${escapeHtml(q.options[q.answer])}｜${escapeHtml(q.explanation)}</div>
+          </div>`;
+        }).join('');
+        const score = Math.round((correct / ms.list.length) * 100);
+        DB.data.mockHistory.push({ id: 'mh-' + Date.now(), ts: Date.now(), scope: ms.scopes, total: ms.list.length, correct, score, durationSec: ms.totalSec - Math.max(0, ms.remaining) });
+        DB.save();
+        AudioFX.play(score >= 60 ? 'ok' : 'err');
+        this.openModal('🎉 模擬考試結果', `得分 ${score} 分｜答對 ${correct} / ${ms.list.length} 題`, `
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 text-center mb-4">
+            <div class="text-3xl font-black text-[#397F91]">${score} 分</div>
+            <div class="text-xs text-slate-600 mt-1">已自動寫入歷次模考紀錄與個人學習統計，未答對題目已收入錯題本。</div>
+          </div>
+          ${reviewHtml}
+          <button onclick="App.openMockExamSetup()" class="mt-2 px-4 py-2 rounded-xl bg-[#397F91] text-white text-xs font-bold">返回模考大廳</button>
+        `);
+      },
+
+      // 3. Encyclopedia
+      openEncyclopedia(keyword = '', subj = 'all') {
+        const kw = keyword.trim().toLowerCase();
+        const notes = DB.allNotes().filter(n => (subj === 'all' || n.subjectId === subj) && (!kw || (n.title + n.content + (n.mnemonic || '')).toLowerCase().includes(kw)));
+        const kps = ORIGINAL_KEYPOINTS.filter(k => (subj === 'all' || k.subjectId === subj) && (!kw || (k.front + k.back).toLowerCase().includes(kw)));
+        const subjOpts = `<option value="all" ${subj === 'all' ? 'selected' : ''}>全部分類</option>` +
+          Object.entries(SUBJECT_LABELS).map(([k, v]) => `<option value="${k}" ${subj === k ? 'selected' : ''}>${v}</option>`).join('');
+
+        this.openModal('📚 藥學知識百科島', `筆記 ${notes.length} 篇｜重點卡 ${kps.length} 張｜含封存 legacy-law`, `
+          <div class="flex flex-col sm:flex-row gap-2 mb-4">
+            <input id="enc-kw" type="text" value="${escapeHtml(keyword)}" placeholder="搜尋名詞、口訣、藥物…" oninput="App.openEncyclopedia(this.value, document.getElementById('enc-subj').value)" class="flex-1 p-2.5 rounded-xl border border-slate-200 text-xs bg-white" />
+            <select id="enc-subj" onchange="App.openEncyclopedia(document.getElementById('enc-kw').value, this.value)" class="p-2.5 rounded-xl border border-slate-200 text-xs bg-white">${subjOpts}</select>
+          </div>
+          <div class="space-y-3 mb-4">
+            ${notes.map(n => `
+              <div class="bg-white rounded-2xl p-4 border border-slate-200 text-xs">
+                <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                  <span class="px-2 py-0.5 rounded-full bg-[#397F91]/15 text-[#397F91] text-[10px] font-bold">${SUBJECT_LABELS[n.subjectId] || n.subjectId}</span>
+                  <span class="text-[10px] text-slate-400">來源：${escapeHtml(n.source)}</span>
+                </div>
+                <div class="font-bold text-sm text-slate-800">${escapeHtml(n.title)}</div>
+                ${n.mnemonic ? `<div class="mt-1.5 text-amber-800 font-semibold">💡 ${escapeHtml(n.mnemonic)}</div>` : ''}
+                <pre class="mt-1.5 whitespace-pre-wrap font-sans text-slate-700 leading-relaxed">${escapeHtml(n.content)}</pre>
+              </div>`).join('') || '<div class="text-xs text-slate-500 p-3">沒有符合的筆記。</div>'}
+          </div>
+          <div class="font-extrabold text-sm text-[#1f4550] mb-2">🗂️ 常見考點翻卡</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-5">
+            ${kps.map(k => `<div class="bg-amber-50/70 rounded-2xl p-3 border border-amber-200 text-xs"><div class="text-[10px] text-amber-700 font-bold mb-1">${SUBJECT_LABELS[k.subjectId]}｜${escapeHtml(k.source)}</div><div class="font-bold">${escapeHtml(k.front)}</div><div class="text-slate-600 mt-1">${escapeHtml(k.back)}</div></div>`).join('')}
+          </div>
+          ${this.renderAddNoteForm(subj === 'all' ? 'pharmacology' : subj)}
+        `);
+      },
+
+      // 4. Analytics (100% Real SVG Charts)
+      openAnalytics() {
+        const totals = DB.getTotals();
+        const subjKeys = Object.keys(SUBJECT_LABELS);
+        const bars = subjKeys.map((k, i) => {
+          const st = DB.data.subjectStats[k] || { attempted: 0, correct: 0 };
+          const pct = st.attempted > 0 ? Math.round((st.correct / st.attempted) * 100) : 0;
+          const x = 35 + i * 56;
+          const h = (pct / 100) * 110;
+          return `<g>
+            <rect x="${x}" y="${130 - h}" width="32" height="${h}" rx="6" fill="${st.attempted > 0 ? '#397F91' : '#cbd5e1'}"/>
+            <text x="${x + 16}" y="${124 - h}" text-anchor="middle" font-size="10" fill="#1f4550" font-weight="700">${st.attempted > 0 ? pct + '%' : '-'}</text>
+            <text x="${x + 16}" y="148" text-anchor="middle" font-size="9" fill="#475569">${SUBJECT_LABELS[k].slice(0, 3)}</text>
+          </g>`;
+        }).join('');
+
+        // 7-day trend
+        const days7 = Array.from({ length: 7 }, (_, i) => {
+          const d = new Date(); d.setDate(d.getDate() - (6 - i));
+          const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          return { label: `${d.getMonth() + 1}/${d.getDate()}`, cnt: DB.data.activityLog[key] || 0 };
+        });
+        const maxCnt = Math.max(1, ...days7.map(d => d.cnt));
+        const trendPts = days7.map((d, i) => `${40 + i * 68},${115 - (d.cnt / maxCnt) * 85}`).join(' ');
+
+        // 28-day heatmap
+        const heat = Array.from({ length: 28 }, (_, i) => {
+          const d = new Date(); d.setDate(d.getDate() - (27 - i));
+          const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          const cnt = DB.data.activityLog[key] || 0;
+          const bg = cnt >= 5 ? 'bg-[#397F91]' : cnt >= 2 ? 'bg-[#65B8B3]' : cnt >= 1 ? 'bg-[#A5DCD2]' : 'bg-slate-200';
+          return `<div title="${key}: ${cnt} 題" class="aspect-square rounded ${bg}"></div>`;
+        }).join('');
+
+        // Weak point analysis
+        const weak = subjKeys.map(k => ({ name: SUBJECT_LABELS[k], st: DB.data.subjectStats[k] || { attempted: 0, correct: 0 } }))
+          .filter(x => x.st.attempted > 0)
+          .sort((a, b) => (a.st.correct / a.st.attempted) - (b.st.correct / b.st.attempted));
+
+        this.openModal('📊 學習統計島', '100% 真實使用者紀錄，不使用固定假數據', `
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-4 text-center">
+            <div class="bg-white rounded-2xl p-3 border border-slate-200"><div class="text-[10px] text-slate-500">總答題數</div><div class="text-xl font-black text-[#397F91]">${totals.attempted}</div></div>
+            <div class="bg-white rounded-2xl p-3 border border-slate-200"><div class="text-[10px] text-slate-500">總正確率</div><div class="text-xl font-black text-[#5D9E69]">${totals.accuracy !== null ? totals.accuracy + '%' : '--'}</div></div>
+            <div class="bg-white rounded-2xl p-3 border border-slate-200"><div class="text-[10px] text-slate-500">待複習錯題</div><div class="text-xl font-black text-[#d96b43]">${DB.getActiveMistakesCount()}</div></div>
+            <div class="bg-white rounded-2xl p-3 border border-slate-200"><div class="text-[10px] text-slate-500">連續學習</div><div class="text-xl font-black text-[#c99738]">${DB.data.streak} 天</div></div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 mb-4 overflow-x-auto">
+            <div class="font-bold text-xs text-[#1f4550] mb-2">各科正確率長條圖（SVG）</div>
+            <svg viewBox="0 0 500 165" class="w-full min-w-[420px] h-40">
+              <line x1="25" y1="130" x2="485" y2="130" stroke="#cbd5e1" stroke-width="1.5"/>
+              ${bars}
+            </svg>
+          </div>
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 mb-4 overflow-x-auto">
+            <div class="font-bold text-xs text-[#1f4550] mb-2">近 7 天作答趨勢</div>
+            <svg viewBox="0 0 500 140" class="w-full min-w-[420px] h-32">
+              <polyline fill="none" stroke="#65B8B3" stroke-width="3" points="${trendPts}"/>
+              ${days7.map((d, i) => `<circle cx="${40 + i * 68}" cy="${115 - (d.cnt / maxCnt) * 85}" r="4.5" fill="#397F91"/><text x="${40 + i * 68}" y="132" text-anchor="middle" font-size="9" fill="#64748b">${d.label}</text>`).join('')}
+            </svg>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="bg-white rounded-2xl p-4 border border-slate-200">
+              <div class="font-bold text-xs text-[#1f4550] mb-2">近 28 天學習熱力圖</div>
+              <div class="grid grid-cols-7 gap-1.5">${heat}</div>
+            </div>
+            <div class="bg-white rounded-2xl p-4 border border-slate-200">
+              <div class="font-bold text-xs text-[#1f4550] mb-2">弱點科目分析</div>
+              ${weak.length ? weak.map(w => `<div class="flex justify-between py-1.5 border-b border-slate-100 text-xs"><span>${w.name}</span><span class="font-bold">${Math.round((w.st.correct / w.st.attempted) * 100)}% (${w.st.correct}/${w.st.attempted})</span></div>`).join('') : '<div class="text-xs text-slate-500">尚未有作答紀錄，作答後將自動分析。</div>'}
+            </div>
+          </div>
+        `);
+      },
+
+      // 5. Achievements
+      openAchievements() {
+        const list = DB.getAchievements();
+        const done = list.filter(a => a.unlocked).length;
+        this.openModal('🏆 學習成就島', `已解鎖 ${done} / ${list.length} 個真實徽章`, `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            ${list.map(a => `
+              <div class="rounded-2xl p-4 border flex items-center gap-3 ${a.unlocked ? 'bg-gradient-to-br from-[#F7E8BD] to-white border-[#E9BF65]' : 'bg-slate-100 border-slate-200 opacity-65'}">
+                <div class="w-12 h-12 rounded-2xl ${a.unlocked ? 'bg-white shadow-sm' : 'bg-slate-200 grayscale'} flex items-center justify-center text-2xl shrink-0">${a.icon}</div>
+                <div class="text-xs">
+                  <div class="font-extrabold text-slate-800">${a.name} ${a.unlocked ? '✅' : '🔒'}</div>
+                  <div class="text-slate-600 mt-0.5">${a.desc}</div>
+                </div>
+              </div>`).join('')}
+          </div>
+        `);
+      },
+
+      // 6. Relaxation (Pomodoro + 4-4-6 breathing + Ocean waves)
+      openRelaxation() {
+        this.pomoSec = 1500;
+        this.openModal('🍵 休息放鬆島', '專注計時、4-4-6 呼吸圓球與合成海浪白噪音', `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 text-center flex flex-col items-center justify-center">
+              <div class="font-extrabold text-sm text-[#1f4550] mb-3">🌬️ 4-4-6 呼吸練習</div>
+              <div id="breath-orb" class="breathe-ring w-28 h-28 rounded-full bg-[#A5DCD2]/70 border-4 border-[#65B8B3] flex items-center justify-center text-xs font-extrabold text-[#1f4550]">準備</div>
+              <button onclick="App.startBreathing()" class="mt-5 px-4 py-2 rounded-xl bg-[#65B8B3] text-white text-xs font-bold">開始引導呼吸</button>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 text-center flex flex-col items-center justify-center">
+              <div class="font-extrabold text-sm text-[#1f4550] mb-2">⏳ 專注計時（番茄鐘）</div>
+              <div id="pomo-disp" class="text-4xl font-black text-[#397F91] my-2">25:00</div>
+              <div class="flex gap-2 mt-2">
+                <button onclick="App.startPomo()" class="px-4 py-2 rounded-xl bg-[#397F91] text-white text-xs font-bold">開始</button>
+                <button onclick="App.resetPomo()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">重設</button>
+              </div>
+              <div class="mt-5 pt-4 border-t border-slate-100 w-full">
+                <button id="btn-ocean-noise" onclick="App.toggleOceanBtn()" class="w-full py-2 rounded-xl bg-[#D7F2E9] text-[#1f4550] text-xs font-bold">🌊 開啟海浪白噪音</button>
+              </div>
+            </div>
+          </div>
+        `);
+      },
+      startBreathing() {
+        if (this.breathTimer) { clearInterval(this.breathTimer); this.breathTimer = null; }
+        const orb = document.getElementById('breath-orb');
+        let sec = 0;
+        const step = () => {
+          if (!orb) return;
+          const phase = sec % 14;
+          if (phase < 4) { orb.textContent = `吸氣 (${4 - phase})`; orb.style.transform = 'scale(1.32)'; orb.style.backgroundColor = 'rgba(101,184,179,0.55)'; }
+          else if (phase < 8) { orb.textContent = `屏息 (${8 - phase})`; orb.style.transform = 'scale(1.32)'; orb.style.backgroundColor = 'rgba(233,191,101,0.45)'; }
+          else { orb.textContent = `吐氣 (${14 - phase})`; orb.style.transform = 'scale(0.95)'; orb.style.backgroundColor = 'rgba(165,220,210,0.65)'; }
+          sec++;
+        };
+        step();
+        this.breathTimer = setInterval(step, 1000);
+      },
+      startPomo() {
+        if (this.pomoTimer) return;
+        this.pomoTimer = setInterval(() => {
+          this.pomoSec = Math.max(0, this.pomoSec - 1);
+          const el = document.getElementById('pomo-disp');
+          if (el) el.textContent = `${String(Math.floor(this.pomoSec / 60)).padStart(2, '0')}:${String(this.pomoSec % 60).padStart(2, '0')}`;
+          if (this.pomoSec === 0) { clearInterval(this.pomoTimer); this.pomoTimer = null; AudioFX.play('ok'); this.toast('專注時間結束，起來伸展一下吧！'); }
+        }, 1000);
+      },
+      resetPomo() {
+        if (this.pomoTimer) { clearInterval(this.pomoTimer); this.pomoTimer = null; }
+        this.pomoSec = 1500;
+        const el = document.getElementById('pomo-disp');
+        if (el) el.textContent = '25:00';
+      },
+      toggleOceanBtn() {
+        const active = !!AudioFX.oceanNode;
+        const now = AudioFX.toggleOcean(!active);
+        const btn = document.getElementById('btn-ocean-noise');
+        if (btn) btn.textContent = now ? '🔇 關閉海浪白噪音' : '🌊 開啟海浪白噪音';
+      },
+
+      /* ---------- Settings & Backup ---------- */
+      openSettings() {
+        const s = DB.data.settings;
+        const p = DB.data.profile;
+        this.openModal('⚙️ 個人設定與資料管理', '資料庫：pharmacy_archipelago_db_v2（保留舊版 v1）', `
+          <form onsubmit="App.saveSettings(event)" class="bg-white rounded-2xl p-4 border border-slate-200 space-y-3 text-xs mb-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div><label class="font-bold block mb-1">冒險者暱稱</label><input name="nickname" value="${escapeHtml(p.nickname)}" class="w-full p-2 rounded-xl border border-slate-200" /></div>
+              <div><label class="font-bold block mb-1">目標國考日期（倒數）</label><input type="date" name="targetExamDate" value="${escapeHtml(p.targetExamDate || '')}" class="w-full p-2 rounded-xl border border-slate-200" /></div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div><label class="font-bold block mb-1">3D 畫質</label>
+                <select name="quality" class="w-full p-2 rounded-xl border border-slate-200">
+                  <option value="high" ${s.quality === 'high' ? 'selected' : ''}>高畫質（高解析度＋陰影）</option>
+                  <option value="standard" ${s.quality === 'standard' ? 'selected' : ''}>標準（推薦）</option>
+                  <option value="low" ${s.quality === 'low' ? 'selected' : ''}>省電（行動裝置）</option>
+                </select>
+              </div>
+              <div class="flex flex-col justify-center gap-2 pt-3">
+                <label class="flex items-center gap-2"><input type="checkbox" name="sound" ${s.sound ? 'checked' : ''} /> <span>啟用互動音效</span></label>
+                <label class="flex items-center gap-2"><input type="checkbox" name="showLabels" ${s.showLabels ? 'checked' : ''} /> <span>顯示 3D 島嶼標籤</span></label>
+                <label class="flex items-center gap-2"><input type="checkbox" name="previewUnlockAll" ${s.previewUnlockAll ? 'checked' : ''} /> <span>導覽預覽：暫時解鎖所有輔助島</span></label>
+              </div>
+            </div>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-[#397F91] text-white font-bold">儲存設定</button>
+          </form>
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2.5 text-xs">
+            <div class="font-extrabold text-sm text-[#1f4550]">💾 JSON 備份與匯入</div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="App.exportJSON()" class="px-4 py-2 rounded-xl bg-[#65B8B3] text-white font-bold">匯出 JSON 備份</button>
+              <label class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold cursor-pointer">匯入 JSON 備份<input type="file" accept=".json" class="hidden" onchange="App.importJSON(event)" /></label>
+              <button onclick="App.confirmReset()" class="px-4 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 font-bold">重設 v2 進度</button>
+            </div>
+          </div>
+        `);
+      },
+      saveSettings(e) {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        DB.data.profile.nickname = fd.get('nickname') || '藥學島冒險者';
+        DB.data.profile.targetExamDate = fd.get('targetExamDate') || '';
+        DB.data.settings.quality = fd.get('quality');
+        DB.data.settings.sound = !!fd.get('sound');
+        DB.data.settings.showLabels = !!fd.get('showLabels');
+        DB.data.settings.previewUnlockAll = !!fd.get('previewUnlockAll');
+        DB.save();
+        World3D.applyQuality();
+        this.toast('設定已儲存！');
+        this.closeModal();
+      },
+      exportJSON() {
+        const blob = new Blob([JSON.stringify(DB.data, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `pharmacy-archipelago-backup-${todayStr()}.json`;
+        a.click();
+        this.toast('已匯出 JSON 備份檔');
+      },
+      importJSON(e) {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            if (!parsed || typeof parsed !== 'object') throw new Error('格式錯誤');
+            DB.data = Object.assign(DB.defaultState(), parsed);
+            DB.save();
+            this.toast('備份匯入成功！');
+            this.openSettings();
+          } catch (err) {
+            this.toast('匯入失敗：無效的 JSON 檔案');
+          }
+        };
+        reader.readAsText(file);
+      },
+      confirmReset() {
+        this.confirm('重設 v2 學習進度', '確定要清除 pharmacy_archipelago_db_v2 的學習紀錄嗎？（舊版 v1 資料不會被刪除）', () => {
+          DB.data = DB.defaultState();
+          DB.save();
+          this.toast('已重設 v2 進度');
+          this.closeModal();
+        });
+      }
+    };
+
+    window.addEventListener('DOMContentLoaded', () => App.init());
+  </script>
+</body>
+  <script>
+/* 島嶼美術升級：需放在主程式 </script> 之後 */
+(() => {
+const W = World3D, PI = Math.PI, V = THREE.Vector3;
+const T = { value: 0 }, DIM = { value: 1 }, sway = [], boats = [], gulls = [], cache = {};
+const M = (c, o) => cache[c + JSON.stringify(o || '')] ||= new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .85, flatShading: true }, o));
+const add = (p, geo, c, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, M(c)); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; p.add(m); return m; };
+const ico = new THREE.IcosahedronGeometry(1, 0), dod = new THREE.DodecahedronGeometry(1, 0), tuft = new THREE.ConeGeometry(1, 1, 4);
+const cyl = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, n);
+const leaf = new THREE.ConeGeometry(.26, 1.4, 4); leaf.rotateZ(-PI / 2); leaf.translate(.7, 0, 0); leaf.scale(1, .2, 1);
+const edge = (a, r, s) => r * (1 + .07 * Math.sin(3 * a + s) + .04 * Math.sin(5 * a + 2 * s));
+
+const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+const cx = cv.getContext('2d'), gr = cx.createRadialGradient(32, 32, 0, 32, 32, 32);
+gr.addColorStop(0, 'rgba(255,225,150,1)'); gr.addColorStop(1, 'rgba(255,190,90,0)');
+cx.fillStyle = gr; cx.fillRect(0, 0, 64, 64);
+const glowMat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 });
+const glow = (p, x, y, z, s) => { const o = new THREE.Sprite(glowMat); o.position.set(x, y, z); o.scale.set(s, s, 1); p.add(o); };
+
+function layer(g, r, s, y0, y1, color, b) {
+  const sh = new THREE.Shape();
+  for (let i = 0; i <= 56; i++) { const a = i / 56 * PI * 2, k = edge(a, r, s); sh[i ? 'lineTo' : 'moveTo'](Math.cos(a) * k, Math.sin(a) * k); }
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: y1 - y0 - 2 * b, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: 2 });
+  geo.rotateX(-PI / 2);
+  add(g, geo, color, 0, y0 + b, 0);
+}
+
+function foam(r, s) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 3.6, r * 3.6), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: { uT: T, uDim: DIM, uR: { value: r * 1.03 }, uS: { value: s } },
+    vertexShader: 'varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `uniform float uT,uR,uS,uDim;varying vec2 p;
+    void main(){float a=atan(p.y,p.x);
+    float d=length(p)-uR*(1.+.07*sin(3.*a+uS)+.04*sin(5.*a+2.*uS));
+    float sh=(1.-smoothstep(0.,1.9,d))*.72;
+    float e=1.-smoothstep(.1,.28,d+.05*sin(a*17.+uT*2.));
+    float w=smoothstep(.8,.96,fract(d*.9-uT*.3))*(1.-smoothstep(.3,1.7,d))*step(-.2,sin(a*7.+uS+uT*.5));
+    float f=max(e,w*.8);
+    gl_FragColor=vec4(mix(vec3(.5,.95,.85),vec3(1.),f)*uDim,max(sh,f*.95));}`
+  }));
+  m.rotation.x = -PI / 2; m.position.y = .03; return m;
+}
+
+function palm(g, x, z, rot) {
+  const p = new THREE.Group(), crown = new THREE.Group();
+  p.position.set(x, 1, z); p.rotation.y = rot;
+  add(p, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new V(0, 0, 0), new V(.12, .85, 0), new V(.48, 1.7, 0)]), 8, .1, 5), 0x9b6b43);
+  crown.position.set(.48, 1.7, 0);
+  for (let i = 0; i < 7; i++) add(crown, leaf, i % 2 ? 0x35a866 : 0x62cc70).rotation.set(0, i * PI * 2 / 7, -.32);
+  add(crown, ico, 0x7a4a25, .1, -.14, .08).scale.setScalar(.14);
+  p.add(crown); g.add(p); sway.push(crown);
+}
+
+W.makeHexBase = function (r, top, rim) {
+  const g = new THREE.Group(), s = r * 7.3 + (top % 97) / 10;
+  layer(g, r * .9, s, -1.2, .6, 0x9c8673, .25);
+  layer(g, r * 1.03, s, .4, .7, 0xf6dea6, .12);
+  layer(g, r * .95, s, .6, .9, rim, .1);
+  layer(g, r * .92, s, .82, 1.05, top, .08);
+  g.add(foam(r, s));
+  const put = (a, k) => [Math.cos(a) * edge(a, r, s) * k, -Math.sin(a) * edge(a, r, s) * k];
+  for (let i = 0; i < 10; i++) {
+    const [x, z] = put(i * .66 + s, 1 + (i % 3) * .04);
+    add(g, dod, i % 2 ? 0x8f9ea3 : 0xaab6b4, x, .35, z).scale.set(.22 + (i % 3) * .12, .2 + (i % 4) * .08, .28);
+  }
+  for (let i = 0; i < 30; i++) {
+    const [x, z] = put(i * 2.4 + s, .66 + (i % 5) * .045);
+    if (i % 3) add(g, tuft, 0x4fae62, x, 1.14, z).scale.set(.08, .22, .08);
+    else {
+      add(g, cyl(.02, .02, .18, 4), 0x4f8f4a, x, 1.14, z);
+      add(g, dod, [0xffffff, 0xffd34d, 0xff85ad, 0xab8cff][(i / 3) % 4], x, 1.27, z).scale.setScalar(.09);
+    }
+  }
+  [.8, 2.3].forEach((a, i) => { const [x, z] = put(a, .82); palm(g, x, z, i ? PI : 0); });
+  const [lx, lz] = put(-PI / 2 + .55, .8);
+  add(g, cyl(.045, .065, .9, 6), 0x4b5d66, lx, 1.45, lz);
+  add(g, ico, 0xffe59a, lx, 1.98, lz).scale.setScalar(.14);
+  glow(g, lx, 1.98, lz, 2.2);
+  return g;
+};
+
+W.addTree = function (parent, x, z, color = 0x5D9E69, scale = 1) {
+  const g = new THREE.Group(), top = new THREE.Group();
+  add(g, cyl(.09, .15, .65, 6), 0x8c6239, 0, .32, 0);
+  top.position.y = .55;
+  [[0, .4, 0, .52], [-.32, .2, .1, .35], [.32, .26, -.1, .37], [.04, .8, .05, .33]].forEach(([px, py, pz, r]) => add(top, ico, color, px, py, pz).scale.setScalar(r));
+  g.add(top); g.position.set(x, 1.02, z); g.scale.setScalar(scale); parent.add(g); sway.push(top);
+  return g;
+};
+
+const SEA = `uniform float uTime;uniform vec3 uDeep,uMid,uShallow,uSpec,uSky;varying vec2 vUv;varying float vWave;
+void main(){vec2 w=(vUv-.5)*280.;float d=length(w)/90.;
+vec3 c=mix(uShallow,uMid,smoothstep(0.,.45,d));c=mix(c,uDeep,smoothstep(.38,1.,d));
+vec2 q=w*.6+vec2(sin(w.y*.23+uTime*.6),cos(w.x*.19-uTime*.5))*2.4;
+float l=abs(sin(q.x)+sin(q.y)+sin((q.x+q.y)*.7+uTime*.4));
+c=mix(c,uSpec,(1.-smoothstep(0.,.24,l))*.22+vWave*.12);
+c+=uSpec*pow(max(0.,sin(w.x*1.7+uTime*2.)*sin(w.y*1.9-uTime*1.6)),30.)*.55;
+gl_FragColor=vec4(mix(c,uSky,smoothstep(1.,1.55,d)),1.);}`;
+
+const TOD = [
+  { icon: '☀️ 白天', sky: ['#59b4ee', '#e6fbf3'], fog: 0xcdeee8, sun: 0xfff0cc, si: .85, hi: .55, sea: [0x7eead2, 0x2fb9c0, 0x1b76a6], spec: 0xf0fffb, n: 0 },
+  { icon: '🌇 黃昏', sky: ['#6869bd', '#ffbd85'], fog: 0xf0c0a6, sun: 0xff9d55, si: 1, hi: .4, sea: [0xf0b595, 0x5c98b3, 0x344f87], spec: 0xffdfae, n: .5 },
+  { icon: '🌙 夜晚', sky: ['#0a123a', '#2b5673'], fog: 0x234863, sun: 0x93b2ff, si: .38, hi: .26, sea: [0x2b8795, 0x1a5577, 0x0c264a], spec: 0x9fdcff, n: 1 }
+];
+
+function upgrade() {
+  const S = W.scene, find = f => S.children.find(f);
+  const sun = find(o => o.isDirectionalLight && o.castShadow), hemi = find(o => o.isHemisphereLight), amb = find(o => o.isAmbientLight);
+  sun.shadow.mapSize.set(2048, 2048); sun.shadow.map?.dispose(); sun.shadow.map = null;
+
+  const sea = find(o => o.material === W.oceanMat);
+  W.oceanMat = sea.material = new THREE.ShaderMaterial({ uniforms: Object.assign(W.oceanMat.uniforms, { uSky: { value: new THREE.Color() } }), vertexShader: W.oceanMat.vertexShader, fragmentShader: SEA });
+
+  ISLANDS.forEach(i => { const m = W.islandGroups[i.id].ringMesh; m.geometry.dispose(); m.geometry = new THREE.RingGeometry(i.size * 1.18, i.size * 1.26, 64); m.position.y = .09; });
+
+  const L = new THREE.Group(); L.position.set(-2.3, 1, -1.8);
+  [0xffffff, 0xef6f5e, 0xffffff, 0xef6f5e].forEach((c, i) => add(L, cyl(.46 - i * .06, .52 - i * .06, .7, 10), c, 0, .35 + i * .7, 0));
+  add(L, cyl(.22, .22, .4), 0xffe58a, 0, 3, 0);
+  add(L, new THREE.ConeGeometry(.4, .5, 10), 0x397F91, 0, 3.45, 0);
+  glow(L, 0, 3, 0, 3.5);
+  const bg = new THREE.ConeGeometry(1.2, 9, 16, 1, true); bg.rotateZ(PI / 2); bg.translate(4.5, 0, 0);
+  const beam = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ color: 0xfff2b0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+  beam.position.y = 3; L.add(beam); W.islandGroups.plaza.group.add(L);
+
+  [[8, .09, 0xfffaf0], [9.8, -.07, 0xff8a70], [46, .018, 0xffd66b], [50, -.015, 0xffffff]].forEach(([r, v, col], i) => {
+    const b = new THREE.Group();
+    add(b, cyl(.55, .3, .45, 6), 0xb5713f, 0, .2, 0).scale.z = 2;
+    add(b, cyl(.05, .05, 2, 5), 0x6b4a32, 0, 1.3, 0);
+    add(b, new THREE.ConeGeometry(.8, 1.7, 3), col, 0, 1.5, -.35).scale.x = .1;
+    const wake = new THREE.Mesh(new THREE.CircleGeometry(1, 3), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .3, depthWrite: false }));
+    wake.rotation.set(-PI / 2, 0, -PI / 2); wake.scale.set(2.2, .7, 1); wake.position.set(0, .06, -2.8); b.add(wake);
+    S.add(b); boats.push({ o: b, r, v, a: i * 1.9 });
+  });
+
+  const wg = new THREE.BoxGeometry(.8, .04, .24); wg.translate(.4, 0, 0);
+  for (let i = 0; i < 8; i++) {
+    const b = new THREE.Group();
+    add(b, ico, 0xffffff).scale.set(.12, .12, .35);
+    const R = add(b, wg, 0xffffff), Lw = add(b, wg, 0xffffff);
+    S.add(b); gulls.push({ o: b, R, Lw, i, x: [-20, 20, -18, 22][i % 4], z: [-15, -13, 14, 15][i % 4] });
+  }
+
+  const seen = new Set();
+  S.traverse(o => { const m = o.material; if (m && m.color && !seen.has(m)) { seen.add(m); m.color.convertSRGBToLinear(); } });
+
+  const btn = document.createElement('button');
+  btn.className = 'glass rounded-xl px-2.5 py-2 text-xs font-semibold text-[#1f4550]';
+  btn.title = '切換白天／黃昏／夜晚';
+  document.getElementById('btn-labels').before(btn);
+
+  const apply = () => {
+    const p = TOD[DB.data.settings.tod || 0];
+    const c = document.createElement('canvas'); c.width = 2; c.height = 256;
+    const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0, p.sky[0]); g.addColorStop(.7, p.sky[1]); x.fillStyle = g; x.fillRect(0, 0, 2, 256);
+    S.background?.isTexture && S.background.dispose();
+    S.background = new THREE.CanvasTexture(c); S.background.encoding = THREE.sRGBEncoding;
+    S.fog.color.set(p.fog); sun.color.set(p.sun); sun.intensity = p.si; hemi.intensity = p.hi; amb.intensity = p.hi * .28;
+    const u = W.oceanMat.uniforms;
+    u.uShallow.value.set(p.sea[0]); u.uMid.value.set(p.sea[1]); u.uDeep.value.set(p.sea[2]); u.uSpec.value.set(p.spec); u.uSky.value.set(p.fog);
+    glowMat.opacity = p.n; beam.material.opacity = p.n * .14; DIM.value = 1 - p.n * .55;
+    W.particles.material.color.set(p.n ? 0xffd95a : 0xffffff);
+    btn.textContent = p.icon;
+  };
+  btn.onclick = () => { DB.data.settings.tod = ((DB.data.settings.tod || 0) + 1) % 3; DB.save(); apply(); AudioFX.play('click'); };
+  apply();
+
+  S.onBeforeRender = () => {
+    const t = performance.now() / 1000; T.value = t;
+    sway.forEach((o, i) => o.rotation.z = Math.sin(t * 1.4 + i) * .05);
+    boats.forEach(b => { const a = b.a + t * b.v; b.o.position.set(Math.cos(a) * b.r, Math.sin(t * 2 + b.a) * .06, Math.sin(a) * b.r); b.o.rotation.set(0, -a + (b.v < 0 ? PI : 0), Math.sin(t * 1.5 + b.a) * .06); });
+    gulls.forEach(q => {
+      const a = t * .35 + q.i * 1.7, r = 5 + q.i % 3 * 1.5, f = Math.sin(t * 6 + q.i) * .5;
+      q.o.position.set(q.x + Math.cos(a) * r, 8.5 + Math.sin(t + q.i), q.z + Math.sin(a) * r);
+      q.o.rotation.y = -a; q.R.rotation.z = f; q.Lw.rotation.set(0, PI, f);
+    });
+    beam.rotation.y = t * .8;
+  };
+}
+
+const init = W.init;
+W.init = function () { init.call(this); upgrade(); };
+})();
+</script>
+</html>
