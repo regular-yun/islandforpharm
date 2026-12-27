@@ -1,0 +1,184 @@
+<script>
+/* 島嶼美術升級：需放在主程式 </script> 之後 */
+(() => {
+const W = World3D, PI = Math.PI, V = THREE.Vector3;
+const T = { value: 0 }, DIM = { value: 1 }, sway = [], boats = [], gulls = [], cache = {};
+const M = (c, o) => cache[c + JSON.stringify(o || '')] ||= new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .85, flatShading: true }, o));
+const add = (p, geo, c, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, M(c)); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; p.add(m); return m; };
+const ico = new THREE.IcosahedronGeometry(1, 0), dod = new THREE.DodecahedronGeometry(1, 0), tuft = new THREE.ConeGeometry(1, 1, 4);
+const cyl = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, n);
+const leaf = new THREE.ConeGeometry(.26, 1.4, 4); leaf.rotateZ(-PI / 2); leaf.translate(.7, 0, 0); leaf.scale(1, .2, 1);
+const edge = (a, r, s) => r * (1 + .07 * Math.sin(3 * a + s) + .04 * Math.sin(5 * a + 2 * s));
+
+const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+const cx = cv.getContext('2d'), gr = cx.createRadialGradient(32, 32, 0, 32, 32, 32);
+gr.addColorStop(0, 'rgba(255,225,150,1)'); gr.addColorStop(1, 'rgba(255,190,90,0)');
+cx.fillStyle = gr; cx.fillRect(0, 0, 64, 64);
+const glowMat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 });
+const glow = (p, x, y, z, s) => { const o = new THREE.Sprite(glowMat); o.position.set(x, y, z); o.scale.set(s, s, 1); p.add(o); };
+
+function layer(g, r, s, y0, y1, color, b) {
+  const sh = new THREE.Shape();
+  for (let i = 0; i <= 56; i++) { const a = i / 56 * PI * 2, k = edge(a, r, s); sh[i ? 'lineTo' : 'moveTo'](Math.cos(a) * k, Math.sin(a) * k); }
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: y1 - y0 - 2 * b, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: 2 });
+  geo.rotateX(-PI / 2);
+  add(g, geo, color, 0, y0 + b, 0);
+}
+
+function foam(r, s) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 3.6, r * 3.6), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: { uT: T, uDim: DIM, uR: { value: r * 1.03 }, uS: { value: s } },
+    vertexShader: 'varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `uniform float uT,uR,uS,uDim;varying vec2 p;
+    void main(){float a=atan(p.y,p.x);
+    float d=length(p)-uR*(1.+.07*sin(3.*a+uS)+.04*sin(5.*a+2.*uS));
+    float sh=(1.-smoothstep(0.,1.9,d))*.72;
+    float e=1.-smoothstep(.1,.28,d+.05*sin(a*17.+uT*2.));
+    float w=smoothstep(.8,.96,fract(d*.9-uT*.3))*(1.-smoothstep(.3,1.7,d))*step(-.2,sin(a*7.+uS+uT*.5));
+    float f=max(e,w*.8);
+    gl_FragColor=vec4(mix(vec3(.5,.95,.85),vec3(1.),f)*uDim,max(sh,f*.95));}`
+  }));
+  m.rotation.x = -PI / 2; m.position.y = .03; return m;
+}
+
+function palm(g, x, z, rot) {
+  const p = new THREE.Group(), crown = new THREE.Group();
+  p.position.set(x, 1, z); p.rotation.y = rot;
+  add(p, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new V(0, 0, 0), new V(.12, .85, 0), new V(.48, 1.7, 0)]), 8, .1, 5), 0x9b6b43);
+  crown.position.set(.48, 1.7, 0);
+  for (let i = 0; i < 7; i++) add(crown, leaf, i % 2 ? 0x35a866 : 0x62cc70).rotation.set(0, i * PI * 2 / 7, -.32);
+  add(crown, ico, 0x7a4a25, .1, -.14, .08).scale.setScalar(.14);
+  p.add(crown); g.add(p); sway.push(crown);
+}
+
+W.makeHexBase = function (r, top, rim) {
+  const g = new THREE.Group(), s = r * 7.3 + (top % 97) / 10;
+  layer(g, r * .9, s, -1.2, .6, 0x9c8673, .25);
+  layer(g, r * 1.03, s, .4, .7, 0xf6dea6, .12);
+  layer(g, r * .95, s, .6, .9, rim, .1);
+  layer(g, r * .92, s, .82, 1.05, top, .08);
+  g.add(foam(r, s));
+  const put = (a, k) => [Math.cos(a) * edge(a, r, s) * k, -Math.sin(a) * edge(a, r, s) * k];
+  for (let i = 0; i < 10; i++) {
+    const [x, z] = put(i * .66 + s, 1 + (i % 3) * .04);
+    add(g, dod, i % 2 ? 0x8f9ea3 : 0xaab6b4, x, .35, z).scale.set(.22 + (i % 3) * .12, .2 + (i % 4) * .08, .28);
+  }
+  for (let i = 0; i < 30; i++) {
+    const [x, z] = put(i * 2.4 + s, .66 + (i % 5) * .045);
+    if (i % 3) add(g, tuft, 0x4fae62, x, 1.14, z).scale.set(.08, .22, .08);
+    else {
+      add(g, cyl(.02, .02, .18, 4), 0x4f8f4a, x, 1.14, z);
+      add(g, dod, [0xffffff, 0xffd34d, 0xff85ad, 0xab8cff][(i / 3) % 4], x, 1.27, z).scale.setScalar(.09);
+    }
+  }
+  [.8, 2.3].forEach((a, i) => { const [x, z] = put(a, .82); palm(g, x, z, i ? PI : 0); });
+  const [lx, lz] = put(-PI / 2 + .55, .8);
+  add(g, cyl(.045, .065, .9, 6), 0x4b5d66, lx, 1.45, lz);
+  add(g, ico, 0xffe59a, lx, 1.98, lz).scale.setScalar(.14);
+  glow(g, lx, 1.98, lz, 2.2);
+  return g;
+};
+
+W.addTree = function (parent, x, z, color = 0x5D9E69, scale = 1) {
+  const g = new THREE.Group(), top = new THREE.Group();
+  add(g, cyl(.09, .15, .65, 6), 0x8c6239, 0, .32, 0);
+  top.position.y = .55;
+  [[0, .4, 0, .52], [-.32, .2, .1, .35], [.32, .26, -.1, .37], [.04, .8, .05, .33]].forEach(([px, py, pz, r]) => add(top, ico, color, px, py, pz).scale.setScalar(r));
+  g.add(top); g.position.set(x, 1.02, z); g.scale.setScalar(scale); parent.add(g); sway.push(top);
+  return g;
+};
+
+const SEA = `uniform float uTime;uniform vec3 uDeep,uMid,uShallow,uSpec,uSky;varying vec2 vUv;varying float vWave;
+void main(){vec2 w=(vUv-.5)*280.;float d=length(w)/90.;
+vec3 c=mix(uShallow,uMid,smoothstep(0.,.45,d));c=mix(c,uDeep,smoothstep(.38,1.,d));
+vec2 q=w*.6+vec2(sin(w.y*.23+uTime*.6),cos(w.x*.19-uTime*.5))*2.4;
+float l=abs(sin(q.x)+sin(q.y)+sin((q.x+q.y)*.7+uTime*.4));
+c=mix(c,uSpec,(1.-smoothstep(0.,.24,l))*.22+vWave*.12);
+c+=uSpec*pow(max(0.,sin(w.x*1.7+uTime*2.)*sin(w.y*1.9-uTime*1.6)),30.)*.55;
+gl_FragColor=vec4(mix(c,uSky,smoothstep(1.,1.55,d)),1.);}`;
+
+const TOD = [
+  { icon: '☀️ 白天', sky: ['#59b4ee', '#e6fbf3'], fog: 0xcdeee8, sun: 0xfff0cc, si: .85, hi: .55, sea: [0x7eead2, 0x2fb9c0, 0x1b76a6], spec: 0xf0fffb, n: 0 },
+  { icon: '🌇 黃昏', sky: ['#6869bd', '#ffbd85'], fog: 0xf0c0a6, sun: 0xff9d55, si: 1, hi: .4, sea: [0xf0b595, 0x5c98b3, 0x344f87], spec: 0xffdfae, n: .5 },
+  { icon: '🌙 夜晚', sky: ['#0a123a', '#2b5673'], fog: 0x234863, sun: 0x93b2ff, si: .38, hi: .26, sea: [0x2b8795, 0x1a5577, 0x0c264a], spec: 0x9fdcff, n: 1 }
+];
+
+function upgrade() {
+  const S = W.scene, find = f => S.children.find(f);
+  const sun = find(o => o.isDirectionalLight && o.castShadow), hemi = find(o => o.isHemisphereLight), amb = find(o => o.isAmbientLight);
+  sun.shadow.mapSize.set(2048, 2048); sun.shadow.map?.dispose(); sun.shadow.map = null;
+
+  const sea = find(o => o.material === W.oceanMat);
+  W.oceanMat = sea.material = new THREE.ShaderMaterial({ uniforms: Object.assign(W.oceanMat.uniforms, { uSky: { value: new THREE.Color() } }), vertexShader: W.oceanMat.vertexShader, fragmentShader: SEA });
+
+  ISLANDS.forEach(i => { const m = W.islandGroups[i.id].ringMesh; m.geometry.dispose(); m.geometry = new THREE.RingGeometry(i.size * 1.18, i.size * 1.26, 64); m.position.y = .09; });
+
+  const L = new THREE.Group(); L.position.set(-2.3, 1, -1.8);
+  [0xffffff, 0xef6f5e, 0xffffff, 0xef6f5e].forEach((c, i) => add(L, cyl(.46 - i * .06, .52 - i * .06, .7, 10), c, 0, .35 + i * .7, 0));
+  add(L, cyl(.22, .22, .4), 0xffe58a, 0, 3, 0);
+  add(L, new THREE.ConeGeometry(.4, .5, 10), 0x397F91, 0, 3.45, 0);
+  glow(L, 0, 3, 0, 3.5);
+  const bg = new THREE.ConeGeometry(1.2, 9, 16, 1, true); bg.rotateZ(PI / 2); bg.translate(4.5, 0, 0);
+  const beam = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ color: 0xfff2b0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+  beam.position.y = 3; L.add(beam); W.islandGroups.plaza.group.add(L);
+
+  [[8, .09, 0xfffaf0], [9.8, -.07, 0xff8a70], [46, .018, 0xffd66b], [50, -.015, 0xffffff]].forEach(([r, v, col], i) => {
+    const b = new THREE.Group();
+    add(b, cyl(.55, .3, .45, 6), 0xb5713f, 0, .2, 0).scale.z = 2;
+    add(b, cyl(.05, .05, 2, 5), 0x6b4a32, 0, 1.3, 0);
+    add(b, new THREE.ConeGeometry(.8, 1.7, 3), col, 0, 1.5, -.35).scale.x = .1;
+    const wake = new THREE.Mesh(new THREE.CircleGeometry(1, 3), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .3, depthWrite: false }));
+    wake.rotation.set(-PI / 2, 0, -PI / 2); wake.scale.set(2.2, .7, 1); wake.position.set(0, .06, -2.8); b.add(wake);
+    S.add(b); boats.push({ o: b, r, v, a: i * 1.9 });
+  });
+
+  const wg = new THREE.BoxGeometry(.8, .04, .24); wg.translate(.4, 0, 0);
+  for (let i = 0; i < 8; i++) {
+    const b = new THREE.Group();
+    add(b, ico, 0xffffff).scale.set(.12, .12, .35);
+    const R = add(b, wg, 0xffffff), Lw = add(b, wg, 0xffffff);
+    S.add(b); gulls.push({ o: b, R, Lw, i, x: [-20, 20, -18, 22][i % 4], z: [-15, -13, 14, 15][i % 4] });
+  }
+
+  const seen = new Set();
+  S.traverse(o => { const m = o.material; if (m && m.color && !seen.has(m)) { seen.add(m); m.color.convertSRGBToLinear(); } });
+
+  const btn = document.createElement('button');
+  btn.className = 'glass rounded-xl px-2.5 py-2 text-xs font-semibold text-[#1f4550]';
+  btn.title = '切換白天／黃昏／夜晚';
+  document.getElementById('btn-labels').before(btn);
+
+  const apply = () => {
+    const p = TOD[DB.data.settings.tod || 0];
+    const c = document.createElement('canvas'); c.width = 2; c.height = 256;
+    const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0, p.sky[0]); g.addColorStop(.7, p.sky[1]); x.fillStyle = g; x.fillRect(0, 0, 2, 256);
+    S.background?.isTexture && S.background.dispose();
+    S.background = new THREE.CanvasTexture(c); S.background.encoding = THREE.sRGBEncoding;
+    S.fog.color.set(p.fog); sun.color.set(p.sun); sun.intensity = p.si; hemi.intensity = p.hi; amb.intensity = p.hi * .28;
+    const u = W.oceanMat.uniforms;
+    u.uShallow.value.set(p.sea[0]); u.uMid.value.set(p.sea[1]); u.uDeep.value.set(p.sea[2]); u.uSpec.value.set(p.spec); u.uSky.value.set(p.fog);
+    glowMat.opacity = p.n; beam.material.opacity = p.n * .14; DIM.value = 1 - p.n * .55;
+    W.particles.material.color.set(p.n ? 0xffd95a : 0xffffff);
+    btn.textContent = p.icon;
+  };
+  btn.onclick = () => { DB.data.settings.tod = ((DB.data.settings.tod || 0) + 1) % 3; DB.save(); apply(); AudioFX.play('click'); };
+  apply();
+
+  S.onBeforeRender = () => {
+    const t = performance.now() / 1000; T.value = t;
+    sway.forEach((o, i) => o.rotation.z = Math.sin(t * 1.4 + i) * .05);
+    boats.forEach(b => { const a = b.a + t * b.v; b.o.position.set(Math.cos(a) * b.r, Math.sin(t * 2 + b.a) * .06, Math.sin(a) * b.r); b.o.rotation.set(0, -a + (b.v < 0 ? PI : 0), Math.sin(t * 1.5 + b.a) * .06); });
+    gulls.forEach(q => {
+      const a = t * .35 + q.i * 1.7, r = 5 + q.i % 3 * 1.5, f = Math.sin(t * 6 + q.i) * .5;
+      q.o.position.set(q.x + Math.cos(a) * r, 8.5 + Math.sin(t + q.i), q.z + Math.sin(a) * r);
+      q.o.rotation.y = -a; q.R.rotation.z = f; q.Lw.rotation.set(0, PI, f);
+    });
+    beam.rotation.y = t * .8;
+  };
+}
+
+const init = W.init;
+W.init = function () { init.call(this); upgrade(); };
+})();
+</script>
