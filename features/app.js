@@ -4,7 +4,275 @@ import { World3D } from '../world/engine.js';
 
 const DB_KEY_V1 = 'pharmacy_island_3d_db_v1';
 const DB_KEY_V2 = 'pharmacy_archipelago_db_v2';
+const RECEPTOR_NOTES_KEY = 'pharm_receptor_boat_notes_v1';
 const LIBRARY_VAULT_URL = 'https://drive.google.com/drive/folders/15Q5e21vBvY5PXb6f2FgerIgzdDvHVvJC?usp=drive_link';
+
+const RECEPTOR_TOPICS = [
+  {
+    id: 't01', badge: 'α', num: '01',
+    title: 'α受體：中樞α₂致效劑與α阻斷劑',
+    category: '腎上腺素受體',
+    drugs: 'Clonidine · Prazosin · Labetalol / Carvedilol',
+    keyNotes: [
+      'Clonidine：活化中樞 α₂ 受體 → 交感輸出↓ → 降血壓（Reserpine 為儲存耗竭、Phenoxybenzamine 為 α 阻斷劑，勿混淆）。',
+      'Prazosin：選擇性 α₁ 阻斷劑；可用於嗜鉻細胞瘤；可能引起反射性心搏過速。',
+      'Labetalol、Carvedilol：同時阻斷 α 與 β 受體（Metoprolol、Atenolol 為 β₁ 選擇性，Propranolol 為非選擇性 β）。'
+    ]
+  },
+  {
+    id: 't02', badge: 'β', num: '02',
+    title: 'β受體阻斷劑 (β-blockers)',
+    category: '腎上腺素受體',
+    drugs: 'Propranolol · Atenolol · Metoprolol · Sotalol',
+    keyNotes: [
+      'β₁ 阻斷：心跳↓、收縮力↓、耗氧↓、腎素分泌↓ → 降壓、抗心絞痛、抗心律不整（第 II 類）。',
+      'β₂ 阻斷（Propranolol 為非選擇性）：支氣管收縮 → 氣喘、COPD 禁用。',
+      'Propranolol：可通過血腦障壁；治療甲亢之震顫與心悸；預防心肌梗塞後突發心律不整；抑制 renin 分泌。',
+      'Atenolol 減慢心搏，不會造成反射性心搏過速；與硝酸鹽併用可抵銷其反射性心搏過速。',
+      'Sotalol：第 III 類（鉀通道阻斷）兼具 β 阻斷作用。'
+    ]
+  },
+  {
+    id: 't03', badge: 'RAAS', num: '03',
+    title: 'ACE 抑制劑、ARB 與 Renin 抑制劑',
+    category: '腎素-血管收縮素系統',
+    drugs: 'Captopril · Enalapril · Losartan · Aliskiren',
+    keyNotes: [
+      'ACEI (-pril)：AgI → AgII↓、抑制 Kininase II → bradykinin↑；醛固酮分泌↓、減少前後負荷。',
+      '副作用：乾咳、血管性水腫、高血鉀、腎功能傷害、低血壓；孕婦禁用。',
+      '糖尿病合併高血壓首選 ACEI（腎保護、降低心血管死亡率）；也用於心衰竭。',
+      'ARB (-sartan)：Losartan 為 AT₁ 受體競爭性拮抗劑，副作用比 ACEI 輕（無乾咳）。',
+      'Aliskiren：直接抑制腎素 (renin)，減少 AgI 形成。'
+    ]
+  },
+  {
+    id: 't04', badge: 'CCB', num: '04',
+    title: '鈣離子通道阻斷劑 (CCB)',
+    category: '鈣離子通道',
+    drugs: 'Verapamil · Diltiazem · Nifedipine · Nimodipine',
+    keyNotes: [
+      'Verapamil、Diltiazem：作用於心臟 L-type 通道，用於抗心律不整（第 IV 類）。',
+      'Nifedipine、Amlodipine (dihydropyridines)：以血管擴張降壓。',
+      'Nimodipine：腦血管選擇性高 → 蜘蛛膜下腔出血。',
+      'Phenobarbital 誘導肝酶 → 加速 Verapamil 代謝、藥效降低。'
+    ]
+  },
+  {
+    id: 't05', badge: 'Na/K', num: '05',
+    title: '抗心律不整藥物：Na⁺/K⁺ 通道阻斷劑',
+    category: '鈉、鉀離子通道',
+    drugs: 'Quinidine · Procainamide · Phenytoin · Flecainide · Amiodarone',
+    keyNotes: [
+      '第 I 類（Na⁺ 通道）：IA Quinidine、Procainamide；IB Lidocaine、Phenytoin、Mexiletine；IC Flecainide。',
+      '第 III 類（K⁺ 通道）：Amiodarone、Sotalol、Bretylium、Dofetilide。',
+      'Quinidine：金雞納中毒（耳鳴、視力模糊、頭痛、昏眩）。',
+      'Procainamide：長期使用 → 類紅斑性狼瘡 (SLE)。',
+      'Amiodarone：含碘 → 甲狀腺功能異常；角膜沉積、皮膚色素沉積；便祕；用於室性心搏過速合併左心室受損。',
+      'Phenytoin：毛地黃引起的心室心律不整。'
+    ]
+  },
+  {
+    id: 't06', badge: 'A₁', num: '06',
+    title: 'Adenosine (A₁受體) 與上心室心搏過速',
+    category: '腺苷 Adenosine 受體',
+    drugs: 'Adenosine（內生性物質，靜脈快速注射）',
+    keyNotes: [
+      'Adenosine：內生性物質，靜脈注射用於急性上心室心搏過速 (PSVT) 首選。',
+      '活化 A₁ 受體 → 活化 K⁺ 通道（過極化）、抑制 Ca²⁺ 流入 → 抑制竇房結自主性與房室結傳導。',
+      'Diltiazem 阻斷 Ca²⁺ 通道，對心房心律不整較佳；Amiodarone 為室性心搏過速首選。'
+    ]
+  },
+  {
+    id: 't07', badge: 'HF', num: '07',
+    title: '強心藥與心臟衰竭治療',
+    category: 'Na⁺/K⁺ ATPase、PDE₃',
+    drugs: 'Digoxin · Milrinone · ACEI · β-blocker',
+    keyNotes: [
+      '毛地黃 (Digoxin)：抑制心肌細胞膜 Na⁺-K⁺ ATPase → 增加收縮力；治療劑量範圍狹窄；中毒可用 Lidocaine/Phenytoin。',
+      'Milrinone：選擇性 PDE₃ 抑制劑 → cAMP↑ → Ca²⁺↑ → 增加收縮力 + 擴張血管；急性心衰竭；長期使用可引發心律不整。',
+      '慢性心衰竭：ACEI 為重症與長期極佳藥物；利尿劑降前負荷；β 阻斷劑輔助。'
+    ]
+  },
+  {
+    id: 't08', badge: 'NO', num: '08',
+    title: '抗心絞痛：硝酸鹽類 (Nitroglycerin)',
+    category: '一氧化氮 / 硝酸鹽',
+    drugs: 'Nitroglycerin 有機硝酸鹽',
+    keyNotes: [
+      'Nitroglycerin：主要用於緩解心絞痛。',
+      '舌下含服或貼片：高脂溶性，經黏膜吸收，避開肝臟首渡效應。',
+      '高劑量 → 周邊阻力↓ → 反射性心搏過速 → 常與 β 阻斷劑合併使用。'
+    ]
+  },
+  {
+    id: 't09', badge: 'Other', num: '09',
+    title: '其他降血壓藥：血管擴張劑與高血壓危象',
+    category: '血管擴張與降壓危象',
+    drugs: 'Nitroprusside · Minoxidil · Hydralazine · Diazoxide',
+    keyNotes: [
+      'Sodium nitroprusside：高血壓危象，作用最短、半衰期很短；過量水解為 cyanide → 中毒；須避光。',
+      'Minoxidil：降壓 + 局部促進毛髮生長；長期服用副作用多毛症。',
+      'Diazoxide 注射可治療高血壓危象。'
+    ]
+  },
+  {
+    id: 't10', badge: 'Plt', num: '10',
+    title: '抗血小板藥物',
+    category: '抗血小板',
+    drugs: 'Aspirin · Clopidogrel / Ticlopidine · Dipyridamole',
+    keyNotes: [
+      'Aspirin：不可逆乙醯化 COX-1 → 抑制 thromboxane A2 合成（低劑量 80~120 mg/日）。',
+      'Clopidogrel、Ticlopidine：阻斷血小板 ADP 受體。',
+      'Dipyridamole：抑制磷酸雙酯酶 (PDE)。',
+      'Dicumarol 為抗凝血劑，不是血小板凝集抑制劑。'
+    ]
+  },
+  {
+    id: 't11', badge: 'Coag', num: '11',
+    title: '抗凝血、促凝血與溶栓藥物',
+    category: '凝血因子',
+    drugs: 'Warfarin · Heparin · Argatroban · Alteplase · ε-aminocaproic acid',
+    keyNotes: [
+      'Warfarin / Dicumarol：阻斷 Vit. K 還原 → 抑制凝血因子 II、VII、IX、X；口服，起效慢（2~4 天）；中毒以 Vitamin K 解毒。',
+      'Heparin：增強 antithrombin III 活性（注射）。',
+      'Argatroban：合成 L-arginine 衍生物；連續靜脈滴注，監測 aPTT。',
+      'ε-aminocaproic acid：抑制胞漿素原活化 → 凝血劑（止血）。',
+      'Alteplase：重組醣蛋白，活化已與血栓結合的 plasminogen → 溶解纖維蛋白。'
+    ]
+  },
+  {
+    id: 't12', badge: 'Lipid', num: '12',
+    title: '降血脂藥物',
+    category: 'HMG-CoA、LPL 等',
+    drugs: 'Statins · Niacin · Fibrates · 膽酸結合劑 · Ezetimibe',
+    keyNotes: [
+      'Statins：競爭性抑制 HMG-CoA 還原酶 → 主要降 LDL-C。',
+      'Niacin：降 TG 與膽固醇，提升 HDL 效果最強。',
+      'Fibrates (Gemfibrozil、Fenofibrate)：增加 lipoprotein lipase → 降 VLDL/TG。',
+      '膽酸結合劑 (Colestipol、Cholestyramine)：減少脂溶性維生素 A、D、E、K 吸收。',
+      'Ezetimibe：抑制小腸膽固醇吸收，降 LDL-C 但不增加 HDL。'
+    ]
+  },
+  {
+    id: 't13', badge: 'EPO', num: '13',
+    title: '貧血治療藥物：EPO 與 Darbepoetin',
+    category: '紅血球生成素',
+    drugs: 'Erythropoietin · Darbepoetin',
+    keyNotes: [
+      'EPO：缺氧時腎臟分泌；可用於尿毒症或化學治療之再生不良性貧血；SC 或 IV，口服無效。',
+      'Darbepoetin：DNA 重組蛋白質，半衰期較 EPO 長、起效較慢；副作用包括高血壓。'
+    ]
+  },
+  {
+    id: 't14', badge: '5HT', num: '14',
+    title: '體重控制藥物：Lorcaserin',
+    category: '5-HT₂C 受體',
+    drugs: 'Lorcaserin',
+    keyNotes: [
+      'Lorcaserin：5-HT₂C 受體活化劑，作用於下視丘飽食中樞 → 抑制食慾。',
+      '不是 serotonin reuptake 抑制劑；主要由肝臟代謝，代謝物經尿液排除。'
+    ]
+  }
+];
+
+const RECEPTOR_QUESTIONS = [
+  { id: 'q1', topicId: 't01', origNum: 1, year: '101專高一', stem: 'Clonidine降血壓的作用是經由活化中樞神經何種腎上腺素受體？', options: { A: 'α₁', B: 'α₂', C: 'β₁', D: 'β₂' }, answer: ['B'], explanation: 'Clonidine的降壓是經由活化中樞α₂受體而來。' },
+  { id: 'q4', topicId: 't01', origNum: 4, year: '101專普一', stem: '下列何者為中樞性之α₂受體致效劑，可用於降血壓？', options: { A: 'clonidine', B: 'reserpine', C: 'propranolol', D: 'phenoxybenzamine' }, answer: ['A'], explanation: '(A) Clonidine為中樞性α₂受體的致效劑，具有降壓效果；(B)抑制腎上腺素吸收；(C)β阻斷劑；(D)α阻斷劑。' },
+  { id: 'q38', topicId: 't01', origNum: 38, year: '105專高二', stem: '下列何種降血壓藥物的藥理作用機轉，與活化中樞神經α₂受體進而減少交感神經活性有關？', options: { A: 'Clonidine', B: 'Prazosin', C: 'Propranolol', D: 'Nifedipine' }, answer: ['A'], explanation: '(B) Prazosin屬α₁受體阻斷劑；(C) Propranolol為非選擇性β阻斷劑；(D) Nifedipine為鈣離子阻斷劑。' },
+  { id: 'q43', topicId: 't01', origNum: 43, year: '106專高二補', stem: '下列何種降血壓藥物可同時阻斷α及β腎上腺素受體？', options: { A: 'Metoprolol', B: 'Atenolol', C: 'Propranolol', D: 'Labetalol' }, answer: ['D'], explanation: 'Labetalol是屬於拮抗α與β受體之非選擇性受體拮抗劑，Carvedilol也被歸類於其中。' },
+
+  { id: 'q24', topicId: 't02', origNum: 24, year: '102專高二', stem: '高血壓患者服用某降血壓藥後，隨即引起氣喘(asthma)發作，請問該降血壓藥最可能為下列何者？', options: { A: 'β腎上腺素受體阻斷劑(β-blockers)', B: '血管張力素受體阻斷劑(angiotensin receptor blockers)', C: '鈣離子通道阻斷劑(calcium channel blockers)', D: '鉀離子通道阻斷劑(potassium channel blockers)' }, answer: ['A'], explanation: 'β腎上腺素受體阻斷劑，會抑制β₁與β₂，當β₂被抑制後，會引發氣喘(asthma)。' },
+  { id: 'q32', topicId: 't02', origNum: 32, year: '104專高二', stem: '下列何者是propranolol的禁忌症？', options: { A: '偏頭痛', B: '高血壓', C: '慢性阻塞性肺病', D: '甲狀腺功能亢進' }, answer: ['C'], explanation: 'Propranolol為非專一性的β-抑制劑，同時抑制β₁、β₂，故長期使用會拮抗支氣管平滑肌的β₂受體，而使支氣管收縮，故慢性阻塞性肺病及氣喘患者禁用。' },
+  { id: 'q37', topicId: 't02', origNum: 37, year: '105專高二', stem: '患有氣喘的患者不適用下列何種降血壓藥物？', options: { A: 'Methyldopa', B: 'Prazosin', C: 'Nifedipine', D: 'Propranolol' }, answer: ['D'], explanation: 'Propranolol為非選擇性β阻斷劑，若β₂被阻斷會使支氣管收縮，不適用於氣喘病患。' },
+  { id: 'q62', topicId: 't02', origNum: 62, year: '110專高二', stem: 'Propranolol治療甲狀腺亢奮引起之震顫及心悸，但病人有下列何種疾病時，不宜使用？', options: { A: '高血壓', B: '心搏過速', C: '氣喘', D: '偏頭痛' }, answer: ['C'], explanation: 'Propranolol會阻斷交感神經β₂受體，使支氣管收縮，誘發氣喘發作。' },
+  { id: 'q72', topicId: 't02', origNum: 72, year: '112專高三', stem: '下列有關Propranolol特性和作用之敘述，何者錯誤？', options: { A: '可通過血腦障壁(blood-brain barrier)', B: '治療急性甲狀腺功能亢進(acute hyperthyroidism)', C: '可引起血糖上升', D: '抑制腎素(renin)分泌' }, answer: ['C'], explanation: 'Propranolol會拮抗β₂受體，抑制升糖素及減少肝醣分解，使血糖降低。' },
+  { id: 'q53', topicId: 't02', origNum: 53, year: '109專高一', stem: '有關抗高血壓藥物的敘述，下列何者錯誤？', options: { A: 'Prazosin可用於嗜鉻性細胞瘤引起的高血壓', B: '氣喘病人可以使用propranolol來治療高血壓', C: '長期服用minoxidil的副作用為多毛症', D: '注射diazoxide可以用來治療高血壓危象' }, answer: ['B'], explanation: 'Propranolol會拮抗β₂受體，造成支氣管收縮，氣喘病人禁用。' },
+  { id: 'q55', topicId: 't02', origNum: 55, year: '109專高一', stem: 'Beta腎上腺素受體拮抗劑用於治療心絞痛的藥理作用，不包括下列何者？', options: { A: '降低心肌收縮力及心跳速率，而減少心肌氧氣需求量', B: '不適合用於變異性心絞痛(variant angina)，可能加重該症狀', C: '延長舒張灌流時間，增加心內膜下缺血區之供氧', D: '縮短心臟射血時間，減少心肌耗氧' }, answer: ['D'], explanation: 'Beta腎上腺素受體拮抗劑可減弱心收縮力、減慢心跳、心輸出量減少，以減少心肌耗氧。(D)縮短心臟射血時間，會增加心肌耗氧量。' },
+  { id: 'q67', topicId: 't02', origNum: 67, year: '111專高一', stem: '下列抗高血壓治療藥物，何者不會產生心搏過速之副作用？', options: { A: 'Amlodipine', B: 'Atenolol', C: 'Prazosin', D: 'Hydralazine' }, answer: ['B'], explanation: 'Atenolol為β₁受體拮抗劑，會減低心搏速率。' },
+  { id: 'q69', topicId: 't02', origNum: 69, year: '112專高一', stem: '有機硝酸鹽用於治療及預防穩定型心絞痛，劑量大時會導致周邊阻力減少，引發反射性心跳加快，因此常與下列哪類藥物合併使用來避免心絞痛惡化？', options: { A: 'Alpha腎上腺素受體拮抗劑', B: '鈣離子通道阻斷劑', C: '鈉離子通道阻斷劑', D: 'Beta腎上腺素受體拮抗劑' }, answer: ['D'], explanation: 'Beta腎上腺素受體拮抗劑作用之機轉在於減少交感神經對心肌之興奮，因而降低心肌收縮力及心跳速率，減少心臟工作負荷。' },
+  { id: 'q23', topicId: 't02', origNum: 23, year: '102專高二', stem: '預防心肌梗塞後所產生的突發性心律不整，下列何種藥物最適宜？', options: { A: 'amiodarone', B: 'propranolol', C: 'dofetilide', D: 'verapamil' }, answer: ['B'], explanation: 'Propranolol可預防心肌梗塞後突發的心律不整。' },
+  { id: 'q41', topicId: 't02', origNum: 41, year: '106專高二', stem: '下列抗心律不整藥物，何者可以降低動作電位第四期的去極化，而減少竇房結的自主性？', options: { A: 'quinidine', B: 'sotalol', C: 'amiodarone', D: 'propranolol' }, answer: ['D'], explanation: 'Propranolol可抑制第4相之去極化作用，又具有細胞膜穩定作用，因此可抑制心肌細胞之自主性，尤其是抑制竇房結的自主性。' },
+  { id: 'q44', topicId: 't02', origNum: 44, year: '107專高一', stem: '下列何者屬於Class III抗心律不整藥物兼具有β-blocker作用？', options: { A: 'Metoprolol', B: 'Sotalol', C: 'Verapamil', D: 'Digoxin' }, answer: ['B'], explanation: '【補充解析】Sotalol為第III類（鉀通道阻斷）抗心律不整藥物，同時具有β阻斷作用；Metoprolol為第II類，Verapamil為第IV類。' },
+  { id: 'q48', topicId: 't02', origNum: 48, year: '108專高一', stem: 'beta腎上腺素受體拮抗劑用於治療心律不整，主要的藥理機轉為何？', options: { A: '減慢房室傳導速度，抑制心肌細胞之自主興奮性', B: '延長動作電位期間，不影響耗氧', C: '抑制竇房結鈉管道活化，減少放電', D: '活化鉀管道，降低心肌收縮力' }, answer: ['A'], explanation: '【補充解析】β阻斷劑（第II類）阻斷心臟β₁受體，減慢房室傳導速度並降低竇房結與心肌細胞的自主性。' },
+
+  { id: 'q11', topicId: 't03', origNum: 11, year: '101專高二', stem: '血管收縮素轉換酶(ACE)抑制劑可用於治療心臟衰竭，下列何者不是ACE抑制劑之副作用？', options: { A: '腎臟功能不足', B: '持續性乾咳', C: '血管性水腫', D: '低血鉀' }, answer: ['D'], explanation: 'ACE抑制劑的副作用有低血壓、乾咳、腎功能傷害、水腫，並會減少鉀的流失，造成高血鉀。（原書誤植為「高血壓」，已更正為「低血壓」）' },
+  { id: 'q15', topicId: 't03', origNum: 15, year: '101專普二', stem: '乾咳是下列何種降血壓藥物常見的副作用？', options: { A: 'captopril', B: 'furosemide', C: 'prazosin', D: 'losartan' }, answer: ['A'], explanation: 'Captopril降血壓藥的副作用為乾咳。' },
+  { id: 'q25', topicId: 't03', origNum: 25, year: '103專高一', stem: '乾咳(dry cough)是下列何種降血壓藥物的常見副作用？', options: { A: '利尿劑(diuretics)', B: '腎上腺素α₁受體阻斷劑(α₁-blockers)', C: '鈣離子通道阻斷劑(calcium-channel blockers)', D: '血管張力素轉化酶抑制劑(angiotensin-converting enzyme inhibitors)' }, answer: ['D'], explanation: '血管收縮素轉化酶抑制劑例如：Captopril、Enalapril有乾咳的副作用。' },
+  { id: 'q49', topicId: 't03', origNum: 49, year: '108專高一', stem: '血管緊縮素轉換酶抑制劑(ACEI)的降血壓作用機制，包括下列哪一項？', options: { A: '減少angiotensinogen的代謝，降低全身血管阻力', B: '直接抑制AT₁受體，產生血管放鬆作用', C: '抑制angiotensin II及bradykinin代謝', D: '減少aldosterone分泌，導致利尿，降低心臟前負荷' }, answer: ['D'], explanation: 'ACEI抑制ACE酶，使AgI無法轉變成AgII，因而使血管阻力減低。此類藥物血管擴張機轉則是抑制Kininase II，抑制bradykinin（緩動素）的分解而使血管擴張。' },
+  { id: 'q52', topicId: 't03', origNum: 52, year: '108專高二', stem: '下列何種降血壓藥物，禁止用於孕婦？', options: { A: 'captopril', B: 'clonidine', C: 'nifedipine', D: 'hydralazine' }, answer: ['A'], explanation: 'Captopril是抑制Kininase II，抑制bradykinin的分解而使血管擴張，bradykinin會使子宮血管收縮，造成胎兒發育遲緩。' },
+  { id: 'q54', topicId: 't03', origNum: 54, year: '109專高一', stem: '下列藥物中，何者較適合用於患有糖尿病的高血壓患者？', options: { A: 'Captopril', B: 'Propranolol', C: 'Phentolamine', D: 'Aliskiren' }, answer: ['A'], explanation: 'Captopril為血管收縮素轉換酶抑制劑，可以降低心血管疾病與發生心肌梗塞後的死亡率，此外對腎臟有保護作用，是罹患糖尿病的高血壓患者首選藥物。' },
+  { id: 'q58', topicId: 't03', origNum: 58, year: '109專高二', stem: '下列降血壓藥，何者常見的副作用為咳嗽？', options: { A: 'Captopril', B: 'Furosemide', C: 'Prazosin', D: 'Carvedilol' }, answer: ['A'], explanation: '【補充解析】Captopril為ACE抑制劑，抑制bradykinin分解，常見副作用為乾咳。' },
+  { id: 'q66', topicId: 't03', origNum: 66, year: '111專高一', stem: '血管緊縮素轉換酶抑制劑用於治療充血性心衰竭病人，其作用機轉為何？', options: { A: '增加血中腎素活性，但不影響心臟纖維化', B: '減少腎素產生，進而減少心臟纖維化', C: '減少周邊血管阻抗，促進利尿來降低心臟後負荷', D: '減少醛固酮(aldosterone)分泌，可降低心臟前負荷' }, answer: ['D'], explanation: '血管緊縮素轉換酶抑制劑抑制ACE酶，使血管收縮素I無法轉變成血管收縮素II，因而減少醛固酮(aldosterone)分泌。' },
+  { id: 'q19', topicId: 't03', origNum: 19, year: '102專高一', stem: '下列降血壓藥物何者為血管收縮素(angiotensin II)受體的阻斷劑？', options: { A: 'nifedipine', B: 'aliskiren', C: 'propranolol', D: 'losartan' }, answer: ['D'], explanation: 'Losartan為Angiotensin II受體拮抗劑，拮抗AgII的作用，用於降壓。' },
+  { id: 'q27', topicId: 't03', origNum: 27, year: '103專高二', stem: '下列何者是屬於血管收縮素第一型受體之競爭性拮抗劑？', options: { A: 'Captopril', B: 'Dobutamine', C: 'Losartan', D: 'Milrinone' }, answer: ['C'], explanation: 'Losartan是血管收縮素第一型受體(AT₁ receptor)的競爭性拮抗劑，可選擇性的抑制小動脈平滑肌上的AT₁ receptor，阻斷血管收縮素II作用，臨床降壓用途效果佳，且副作用較ACEI輕。' },
+  { id: 'q68', topicId: 't03', origNum: 68, year: '111專高二', stem: '下列何者為Losartan降血壓的作用機制？', options: { A: '血管收縮素轉換酶抑制劑(ACE inhibitor)', B: '血管收縮素II受體拮抗劑(angiotensin II receptor antagonist)', C: '血管收縮素I受體拮抗劑(angiotensin I receptor antagonist)', D: 'Beta腎上腺素受體抑制劑' }, answer: ['B'], explanation: '其機轉為拮抗血管收縮素II作用在AT₁受體，達到降血壓效果。' },
+  { id: 'q63', topicId: 't03', origNum: 63, year: '110專高二', stem: '抗高血壓藥物Aliskiren的藥理作用為何？', options: { A: '直接抑制血管內皮受體', B: '直接抑制腎素活性', C: '抑制心房利鈉胜肽代謝', D: '抑制血管緊縮素受體' }, answer: ['B'], explanation: 'Aliskiren直接抑制血中腎素(renin)轉化血管收縮素原轉換成血管收縮素I(AgI)的作用，降低血管收縮素I的形成，即可抑制血管收縮素II(AgII)，達到降血壓作用。' },
+
+  { id: 'q8', topicId: 't04', origNum: 8, year: '101專普一', stem: '下列何種鈣離子通道阻斷劑適用在蜘蛛膜下腔出血的患者？', options: { A: 'verapamil', B: 'diltiazem', C: 'nimodipine', D: 'nifedipine' }, answer: ['C'], explanation: '【補充解析】Nimodipine對腦血管選擇性高，可用於蜘蛛膜下腔出血，預防腦血管痙攣。' },
+  { id: 'q17', topicId: 't04', origNum: 17, year: '101專普二', stem: '下列抗心律不整藥物，何者是經由阻斷鈣離子通道？', options: { A: 'lidocaine', B: 'quinidine', C: 'verapamil', D: 'phenytoin' }, answer: ['C'], explanation: 'Verapamil屬於鈣離子通道阻斷劑，用於抗心律不整；(A)(B)(D)為鈉離子通道阻斷劑。' },
+  { id: 'q22', topicId: 't04', origNum: 22, year: '102專高二', stem: '下列何藥會加強verapamil之代謝，而降低其藥效？', options: { A: 'phenobarbital', B: 'erythromycin', C: 'cimetidine', D: 'ketoconazole' }, answer: ['A'], explanation: 'Phenobarbital刺激肝臟微粒體酶的增生，加速Verapamil的代謝，而使Verapamil降低藥效。' },
+
+  { id: 'q16', topicId: 't05', origNum: 16, year: '101專普二', stem: 'phenytoin是屬於抗心律不整藥物中的哪一類？', options: { A: '第I類', B: '第II類', C: '第III類', D: '第IV類' }, answer: ['A'], explanation: 'Phenytoin屬於抗心律不整藥物的第I類。' },
+  { id: 'q3', topicId: 't05', origNum: 3, year: '101專高一', stem: '病患使用下列何種抗心律不整藥物時，較易產生視力模糊、耳鳴、頭痛與昏眩的副作用？', options: { A: 'Amiodarone', B: 'Metoprolol', C: 'Adenosine', D: 'Quinidine' }, answer: ['D'], explanation: '抗心律不整藥物會引發耳鳴、頭暈症狀的藥物為Quinidine，因其為金雞納中毒症狀。' },
+  { id: 'q42', topicId: 't05', origNum: 42, year: '106專高二補', stem: '長期使用下列何種抗心律不整藥物後，部分患者會產生類紅斑性狼瘡症狀？', options: { A: 'Tocainide', B: 'Lidocaine', C: 'Mexiletine', D: 'Procainamide' }, answer: ['D'], explanation: 'Procainamide是由局部麻醉劑procaine衍生而來，作用機轉則與Quinidine相同，抑制鈉通道提高電位閾值，治療心室心律不整，若長期使用會引發類似全身性紅斑性狼瘡(SLE)症狀。' },
+  { id: 'q45', topicId: 't05', origNum: 45, year: '107專高二', stem: 'Flecainide可用於治療具威脅生命之心室心律不整，但也容易引發致命的心律不整，主要原因為何？', options: { A: '過度抑制鈣離子管道，導致房室傳導阻斷(A-V block)', B: '過度抑制鉀離子管道，導致心室期外收縮', C: '過度抑制鈉離子管道，導致心傳導過慢', D: '過度抑制鈉鈣離子交換，導致心室期外收縮' }, answer: ['C'], explanation: '【補充解析】Flecainide為第IC類鈉離子通道阻斷劑，過度抑制鈉通道會使心臟傳導明顯減慢，反而誘發致命的心律不整。' },
+  { id: 'q47', topicId: 't05', origNum: 47, year: '108專高一', stem: '下列何者為治療毛地黃中毒時，引發心室纖維顫動的首選藥物？', options: { A: 'phenytoin', B: 'nitroglycerin', C: 'hydralazine', D: 'nifedipine' }, answer: ['A'], explanation: 'Phenytoin常用來治療癲癇發作，及毛地黃引起的心室纖維顫動。' },
+  { id: 'q65', topicId: 't05', origNum: 65, year: '111專高一', stem: '下列藥物和作用機轉之配對，何者錯誤？', options: { A: 'Procainamide：阻斷鉀離子通道', B: 'Bretylium：阻斷鉀離子通道', C: 'Propranolol：阻斷腎上腺素beta受體', D: 'Quinidine：阻斷鈉離子通道' }, answer: ['A'], explanation: 'Procainamide屬於鈉離子通道阻斷劑。' },
+  { id: 'q56', topicId: 't05', origNum: 56, year: '109專高二', stem: '下列抗心律不整的藥物，何者會延長動作電位的間期，且甲狀腺機能異常者需小心使用？', options: { A: 'Amiodarone', B: 'Verapamil', C: 'Propranolol', D: 'Quinidine' }, answer: ['A'], explanation: 'Amiodarone因為藥物含有碘離子，故會干擾人體的甲狀腺功能。' },
+  { id: 'q57', topicId: 't05', origNum: 57, year: '109專高二', stem: 'Amiodarone為治療心室心搏過速，合併左心室功能受損之首選用藥，下列何者不是長期使用此藥後的副作用？', options: { A: '甲狀腺功能異常', B: '皮膚色素沉積', C: '腹瀉', D: '角膜有黃棕色沉積物' }, answer: ['C'], explanation: 'Amiodarone會造成便祕。' },
+
+  { id: 'q33', topicId: 't06', origNum: 33, year: '104專高二', stem: '下列抗心律不整藥物，何者是急性上心室心律不整之首選藥物？', options: { A: 'Diltiazem', B: 'Adenosine', C: 'Amiodarone', D: 'Quinidine' }, answer: ['B'], explanation: '(A) Diltiazem為Ca²⁺通道阻斷劑，治療心房心律不整比心室心律不整更佳；(C) Amiodarone為第III類抗心律不整藥物，是治心室心搏過速合併左心室受損的最佳藥物；(B) Adenosine可加速K⁺流至細胞外造成過極化現象，並阻斷Ca²⁺流入細胞內，降低竇房結的自主性及抑制房室結的傳導速度，臨床上靜脈注射用於急性上心室心律不整（心搏過速）的首選用藥。' },
+  { id: 'q36', topicId: 't06', origNum: 36, year: '105專高二', stem: '下列何者是治療陣發性心室上心搏過速(PSVT)的首選藥物？', options: { A: 'Adenosine', B: 'Lidocaine', C: 'Mexiletine', D: 'Flecainide' }, answer: ['A'], explanation: '【補充解析】Adenosine靜脈快速注射可抑制房室結傳導，為急性上心室心搏過速（含PSVT）的首選用藥。' },
+  { id: 'q51', topicId: 't06', origNum: 51, year: '108專高二', stem: '靜脈注射adenosine可治療急性上心室(supraventricular)心律不整，主要作用機制為何？', options: { A: '活化A₁受體，抑制鈣離子通道，同時活化鉀離子通道', B: '抑制A₁受體，活化鉀離子通道，同時活化鈉鉀幫浦', C: '活化A₂受體，活化鈣離子通道，同時活化鉀離子通道', D: '抑制A₂受體，抑制鈣離子通道，同時活化鉀離子通道' }, answer: ['A'], explanation: '【補充解析】Adenosine活化心臟A₁受體，活化鉀通道使細胞過極化，並抑制鈣通道，進而抑制竇房結與房室結。' },
+  { id: 'q73', topicId: 't06', origNum: 73, year: '112專高三', stem: '下列抗心律不整藥物中，何者為人體內生性物質，經靜脈方式給與高劑量時，可以有效治療心室上心搏過速(supraventricular tachycardias)？', options: { A: 'dronedarone', B: 'adenosine', C: 'sotalol', D: 'lidocaine' }, answer: ['B'], explanation: '(A)(C)為K⁺阻斷劑類抗心律不整藥物；(D)為鈉離子通道阻斷劑類抗心律不整藥物。' },
+
+  { id: 'q29', topicId: 't07', origNum: 29, year: '103專高二', stem: '有關毛地黃(digitalis)的作用，下列敘述何者錯誤？', options: { A: '增加心肌收縮力，用於治療心臟衰竭', B: '治療劑量範圍狹窄', C: '興奮心肌之Na⁺-K⁺ pump達到強心作用', D: '中毒時可給予lidocaine改善心律不整' }, answer: ['C'], explanation: '毛地黃的作用為抑制心肌細胞膜上的Na⁺-K⁺ ATPase，即鈉—鉀幫浦(Na⁺-K⁺ pump)，故答案(C)興奮心肌之Na⁺-K⁺ pump為錯誤。' },
+  { id: 'q35', topicId: 't07', origNum: 35, year: '105專高一', stem: '下列何者為治療鬱血性心臟衰竭(CHF)首選藥物，但有心室纖維顫動之副作用？', options: { A: 'Digoxin', B: 'Dobutamine', C: 'Dopamine', D: 'Quinidine' }, answer: ['A'], explanation: '【補充解析】Digoxin為強心配醣體，可增加心肌收縮力；治療窗狹窄，中毒時可引發心室心律不整（含心室纖維顫動）。' },
+  { id: 'q7', topicId: 't07', origNum: 7, year: '101專普一', stem: '下列何種藥物可用來治療急性心衰竭？', options: { A: '磷酸二脂酶(PDE)抑制劑', B: 'β受體拮抗劑', C: 'β₂受體拮抗劑', D: 'β₂受體作用劑' }, answer: ['A'], explanation: '急性心衰竭可用PDE抑制劑，其他拮抗劑用於降壓，β₂作用劑用於治療氣喘。' },
+  { id: 'q31', topicId: 't07', origNum: 31, year: '104專高一', stem: '鬱血性心衰竭患者輕微運動時出現呼吸困難，但沒有發現體液容積過量症狀，下列何者是最佳選擇藥物？', options: { A: '毛地黃', B: '利尿劑', C: '乙型腎上腺素受體阻斷劑', D: '血管收縮素轉換酶抑制劑' }, answer: ['D'], explanation: '(A)毛地黃用於鬱血性心衰竭且帶有體液容積過量時的最佳治療劑；(B)利尿劑可減少Na⁺、H₂O滯留，降低心臟的前負荷；(C)乙型腎上腺素受體阻斷劑，輔助治療鬱血性心衰竭患者的代償作用；(D)血管收縮素轉換酶抑制劑，減少周邊血管阻力，除降壓外，也是治療鬱血性心衰竭的重症與長期的極佳藥物。' },
+  { id: 'q75', topicId: 't07', origNum: 75, year: '113專高一', stem: 'Milrinone具有強心及擴張血管之功能，長期使用會引發心律不整，此藥物的藥理作用機制為何？', options: { A: '第一型磷酸雙酯酶(phosphodiesterase 1)抑制劑', B: '第二型磷酸雙酯酶(phosphodiesterase 2)抑制劑', C: '第三型磷酸雙酯酶(phosphodiesterase 3)抑制劑', D: '第五型磷酸雙酯酶(phosphodiesterase 5)抑制劑' }, answer: ['C'], explanation: 'Milrinone為選擇性PDE3抑制劑，可以增加cAMP含量，促使鈣離子增加而增加心肌收縮力，治療急性心衰竭。' },
+
+  { id: 'q21', topicId: 't08', origNum: 21, year: '102專高一', stem: '硝化甘油(nitroglycerin)的最主要臨床用途為何？', options: { A: '緩解頭痛', B: '緩解心絞痛', C: '緩解緊張情緒', D: '緩解骨骼肌痙攣' }, answer: ['B'], explanation: '硝酸甘油(Nitroglycerin)主要臨床用途為緩解心絞痛。' },
+  { id: 'q61', topicId: 't08', origNum: 61, year: '110專高一', stem: 'Nitroglycerin (NTG)經由舌下或經皮膚(貼劑)給藥的目的為何？', options: { A: '以利併用其他擴增冠狀動脈循環用藥', B: '減少低血壓之副作用', C: '避開肝臟代謝之首渡效應', D: '減少反射性心搏過速之副作用' }, answer: ['C'], explanation: 'NTG為高脂溶性之藥物，容易經由黏膜快速吸收並避開肝臟代謝之首渡效應。' },
+
+  { id: 'q10', topicId: 't09', origNum: 10, year: '101專普一', stem: '下列何種抗高血壓藥物一般用於危急性高血壓(hypertensive emergency)，但易導致cyanide中毒現象？', options: { A: 'Phentolamine', B: 'Clonidine', C: 'Sodium nitroprusside', D: 'Carvedilol' }, answer: ['C'], explanation: 'Sodium nitroprusside用於Hypertension crisis，但易導致cyanide中毒，須避光使用。' },
+  { id: 'q40', topicId: 't09', origNum: 40, year: '106專高一', stem: '下列緊急降血壓用藥，何者的藥效作用持續時間最短？', options: { A: 'Nicardipine', B: 'Fenoldopam', C: 'Nitroprusside', D: 'Labetalol' }, answer: ['C'], explanation: 'Nitroprusside靜脈輸注用於嚴重高血壓危象的急救，半衰期很短；注射給藥進入體內後很快被代謝，當過量給藥時，會水解成氰化物(cyanide, CN⁻)，造成中毒現象。' },
+  { id: 'q12', topicId: 't09', origNum: 12, year: '101專高二', stem: '下列何種降血壓藥物外用時可促進毛髮生長？', options: { A: 'hydralazine', B: 'clonidine', C: 'lisinopril', D: 'minoxidil' }, answer: ['D'], explanation: 'Minoxidil可降壓及局部生髮。' },
+
+  { id: 'q50', topicId: 't10', origNum: 50, year: '108專高二', stem: '每天服用一次低劑量(80~120mg)的阿斯匹林(aspirin)，可降低動脈血栓發生的機率，此作用是抑制體內何種物質的生合成？', options: { A: 'thromboxane A2', B: 'prostacyclin', C: 'leukotrienes', D: 'angiotensin II' }, answer: ['A'], explanation: 'Aspirin大都分布在血中，使血小板內的COX-1受到乙醯化，產生不可逆抑制作用，因此抑制血小板合成前列腺素(thromboxane A2)的能力。' },
+  { id: 'q2', topicId: 't10', origNum: 2, year: '101專高一', stem: 'Clopidogrel透過下列何種機轉來降低血小板活性？', options: { A: '阻斷血小板表面的凝血酶(thrombin)受體', B: '阻斷血小板表面的ADP受體', C: '阻斷血小板表面的IIb/IIIa醣蛋白複合體(GPIIb/IIIa)', D: '阻斷血小板表面的膠原蛋白(collagen)受體' }, answer: ['B'], explanation: 'Clopidogrel可降低血小板活性，是經由抑制血小板表面ADP受體而得。' },
+  { id: 'q46', topicId: 't10', origNum: 46, year: '107專高二', stem: '下列抗血小板凝集藥物中，何者之作用機制為抑制磷酸雙酯酶(phosphodiesterase)？', options: { A: 'aspirin', B: 'ticlopidine', C: 'clopidogrel', D: 'dipyridamole' }, answer: ['D'], explanation: '(A)是抑制cyclooxygenase；(B)跟(C)都是抑制血小板的ADP受體。' },
+  { id: 'q9', topicId: 't10', origNum: 9, year: '101專普一', stem: '下列何者不是血小板凝集抑制劑？', options: { A: 'Aspirin', B: 'Ticlopidine', C: 'Dicumarol', D: 'Clopidogrel' }, answer: ['C'], explanation: 'Dicumarol干擾凝血因子的活化，雖然最後也是阻斷血小板作用，但不直接抑制凝集。' },
+
+  { id: 'q30', topicId: 't11', origNum: 30, year: '104專高一', stem: '口服抗凝血藥物Warfarin經由影響下列何種維生素的功能進而影響凝血因子II、VII、IX、X的生合成？', options: { A: '維生素A', B: '維生素D', C: '維生素E', D: '維生素K' }, answer: ['D'], explanation: '口服抗凝血藥物warfarin會阻斷Vit. K的還原作用，經由此作用來抑制凝血因子II、VII、IX、X的生合成。' },
+  { id: 'q5', topicId: 't11', origNum: 5, year: '101專普一', stem: '下列哪一種藥物起效很慢，需2~4天才達療效？', options: { A: 'heparin', B: 'dicumarol', C: 'anisindione', D: 'ε-aminocaproic acid' }, answer: ['B'], explanation: 'Dicumarol為口服給藥，藥效慢，須2~4天才能達成藥效。' },
+  { id: 'q6', topicId: 't11', origNum: 6, year: '101專普一', stem: '下列哪種藥物可治療warfarin中毒？', options: { A: 'Protamine sulfate', B: 'Vitamin K', C: 'ε-aminocaproic acid', D: 'Factor II' }, answer: ['B'], explanation: 'Warfarin中毒須以Vit. K來解毒，因其為Vit. K的拮抗劑。' },
+  { id: 'q74', topicId: 't11', origNum: 74, year: '113專高一', stem: '口服抗凝血劑warfarin中毒出血時，應如何救治最好？', options: { A: '給予肌肉注射或靜脈注射維生素K', B: '給予皮下注射或靜脈注射維生素B12', C: '給予口服、皮下注射或靜脈注射methylprednisolone', D: '給予口服、皮下注射或靜脈注射tranexamic acid' }, answer: ['A'], explanation: '【補充解析】Warfarin為維生素K拮抗劑，中毒出血時以維生素K（IM或IV）解毒。' },
+  { id: 'q14', topicId: 't11', origNum: 14, year: '101專普二', stem: '下列何種藥物會顯著的提升血液中抗凝血因子III (antithrombin III)的抗凝血活性？', options: { A: 'ticlopidine', B: 'warfarin', C: 'heparin', D: 'aminocaproic acid' }, answer: ['C'], explanation: '(A)抗血小板ADP受體；(B)拮抗Vit. K；(C) Heparin的抗凝血為增強抗凝血酶III的活性；(D)抑制胞漿素原活化，為凝血劑。' },
+  { id: 'q39', topicId: 't11', origNum: 39, year: '106專高一', stem: '下列有關新型抗凝血藥物Argatroban的敘述，何者正確？', options: { A: '經由注射方式給藥', B: '主要抑制第十凝血因子', C: '血漿中必須有antithrombin III存在才有抗凝血活性', D: '不經肝臟代謝直接由腎臟排除' }, answer: ['A'], explanation: 'Argatroban為合成的L-arginine衍生物，需要持續靜脈滴注給藥，並監測病人的aPTT。' },
+  { id: 'q13', topicId: 't11', origNum: 13, year: '101專普二', stem: '下列哪一種藥物可促進凝血？', options: { A: 'ε-胺己酸(ε-aminocaproic acid)', B: '雙香豆醇(dicumarol)', C: 'warfarin', D: 'anisindione' }, answer: ['A'], explanation: 'ε-aminocaproic acid：為凝血劑，可止血。' },
+  { id: 'q60', topicId: 't11', origNum: 60, year: '110專高一', stem: 'Alteplase主要用於治療急性缺血性中風、心肌梗塞、肺栓塞、深部靜脈栓塞，其藥理作用機轉為何？', options: { A: '不可逆結合抑制凝血酶IIa', B: '可逆結合抑制凝血酶Xa', C: '活化已經和血栓結合之胞漿素原(fibrin-bound plasminogen)', D: '活化vitamin K環氧化還原酶(epoxide reductase)' }, answer: ['C'], explanation: 'Alteplase是基因重組工程製造的醣蛋白質，直接活化已和血栓結合之胞漿素原，再溶解纖維蛋白。' },
+
+  { id: 'q20', topicId: 't12', origNum: 20, year: '102專高一', stem: '下列何種藥物之作用主要為降低血漿LDL (low density lipoprotein)的濃度？', options: { A: 'fibrates', B: 'niacin', C: 'cholesterol absorption inhibitors', D: 'statins' }, answer: ['C', 'D'], explanation: '【補充解析】Statins抑制HMG-CoA還原酶，是降低LDL最主要的藥物；膽固醇吸收抑制劑(ezetimibe)亦可降低LDL-C。（原書公布答案為C/D）' },
+  { id: 'q70', topicId: 't12', origNum: 70, year: '112專高一', stem: '治療高血脂症時，能同時降低膽固醇及三酸甘油酯的藥物，下列何者最佳？', options: { A: 'Atorvastatin (Lipitor)', B: 'Cholestyramine (Questran)', C: 'Colestipol (Colestid)', D: 'Nicotinic acid (Niacin)' }, answer: ['D'], explanation: 'Nicotinic acid (Niacin)可在肝臟抑制三酸甘油酯的合成，用來降血脂、降膽固醇。' },
+  { id: 'q28', topicId: 't12', origNum: 28, year: '103專高二', stem: '下列降血脂藥物中，何者提升血漿HDL (high density lipoprotein)的藥效最強？', options: { A: 'Fluvastatin', B: 'Gemfibrozil', C: 'Niacin', D: 'Ezetimibe' }, answer: ['C'], explanation: '(A) Fluvastatin主要是降低膽固醇與LDL；(B) Gemfibrozil增加周邊組織的lipoprotein lipase，加速清除VLDL；(C) Niacin (Vit. B3)大劑量抑制脂肪分解，減少肝臟三酸甘油酯及VLDL合成，且直接增加HDL的濃度；(D) Ezetimibe抑制食物中膽固醇的吸收，可降低LDL-C但無法增加HDL。' },
+  { id: 'q71', topicId: 't12', origNum: 71, year: '112專高二', stem: '下列降血脂藥物中，何者可使脂肪組織血管內之脂蛋白脂解酶(lipoprotein lipase)生成量增加，而使血中三酸甘油脂濃度降低，主要用於治療高三酸甘油脂血症(hypertriglyceridemia)？', options: { A: 'fenofibrate', B: 'ezetimibe', C: 'colestipol', D: 'rosuvastatin' }, answer: ['A'], explanation: '(B) ezetimibe抑制膽固醇在腸胃道的吸收；(C) colestipol在小腸與膽酸結合，加速肝臟膽固醇分解成膽酸；(D) rosuvastatin競爭性抑制HMG-CoA還原酶，抑制膽固醇生合成。' },
+  { id: 'q26', topicId: 't12', origNum: 26, year: '103專高一', stem: '下列何種降血脂藥物會阻礙腸胃道吸收脂溶性維生素(A、D、E、K)？', options: { A: 'lovastatin', B: 'colestipol', C: 'niacin', D: 'gemfibrozil' }, answer: ['B'], explanation: '降血脂藥物Colestipol抑制膽酸吸收，導致脂肪性物質，包括脂溶性維生素(A、D、E、K)減少吸收。' },
+
+  { id: 'q18', topicId: 't13', origNum: 18, year: '101專普二', stem: '有關EPO (erythropoietin)的敘述，下列何者正確？', options: { A: '在缺氧時可以刺激腎臟分泌EPO', B: 'EPO使用後患者紅血球會減低', C: 'EPO不可用於化學治療引起之再生不良性貧血', D: 'EPO為口服藥物' }, answer: ['A'], explanation: 'EPO可用於尿毒症或化學治療患者之再生不良性貧血，正確使用方式為SC或IV；不可口服，否則無效。' },
+  { id: 'q34', topicId: 't13', origNum: 34, year: '105專高一', stem: '關於貧血治療藥物Darbepoetin的敘述，下列何者錯誤？', options: { A: '是一種化學合成的小分子藥物', B: '投藥後刺激紅血球生成的藥效展現(onset)比紅血球生成素(erythropoietin)來得慢', C: '投藥後在人體中的半衰期(half-life)比紅血球生成素來得長', D: '主要的副作用包括高血壓' }, answer: ['A'], explanation: 'Darbepoetin是經由DNA基因重組技術所產生的一種與紅血球生成素非常相似之刺激紅血球生成的蛋白質。' },
+
+  { id: 'q59', topicId: 't14', origNum: 59, year: '109專高二', stem: 'Lorcaserin是透過刺激下列何種受體去抑制食慾，而達到減重效果？', options: { A: '5-HT1A serotonin receptor', B: '5-HT1D serotonin receptor', C: '5-HT2C serotonin receptor', D: '5-HT4 serotonin receptor' }, answer: ['C'], explanation: 'Lorcaserin會作用在下視丘飽食中樞的5-HT2C serotonin受體，進而抑制食慾和減少飲食攝入。' },
+  { id: 'q64', topicId: 't14', origNum: 64, year: '110專高二', stem: '有關體重控制藥物Lorcaserin的敘述，下列何者錯誤？', options: { A: '是serotonin reuptake的抑制劑', B: '可刺激pro-opiomelanocortin神經而活化melanocortin受體', C: '主要由肝臟代謝', D: '代謝物經由尿液排除' }, answer: ['A'], explanation: 'Lorcaserin為5-HT2C serotonin受體的活化劑。' }
+];
+
+function loadReceptorNotes() {
+  try {
+    return JSON.parse(localStorage.getItem(RECEPTOR_NOTES_KEY) || '{}');
+  } catch (e) {
+    return {};
+  }
+}
 
 function todayStr() {
   const d = new Date();
@@ -279,6 +547,10 @@ export const App = {
   _openNotes: new Set(),
   _electiveData: null,
   _electiveCourse: 'all',
+  _receptorActive: 't01',
+  _receptorNotesOpen: true,
+  _receptorAns: {},
+  _receptorNotes: loadReceptorNotes(),
   quizState: null,
   mockSession: null,
   mockTimer: null,
@@ -449,8 +721,12 @@ export const App = {
           <div class="bg-white/75 rounded-2xl p-2"><div class="text-[10px] text-slate-500">正確率</div><div class="font-extrabold text-sm">${p.accuracy !== null ? p.accuracy + '%' : '尚未開始'}</div></div>`;
         document.getElementById('ic-progress-pct').textContent = `${p.pct}%`;
         document.getElementById('ic-progress-bar').style.width = `${p.pct}%`;
+        const boatBtn = isl.subjectId === 'pharmacology'
+          ? `<button onclick="App.openReceptorBoat()" class="w-full py-2 rounded-2xl bg-[#6E8296] text-white text-xs font-bold shadow hover:opacity-95">🧬 登上受體分類小船（Ch.11・75題）</button>`
+          : '';
         document.getElementById('ic-actions').innerHTML = `
           <button onclick="App.openSubjectQuiz('${isl.subjectId}')" class="w-full py-2.5 rounded-2xl bg-[#397F91] text-white text-xs font-bold shadow hover:opacity-95">${p.totalQ > 0 ? '📝 進入刷題練習' : '➕ 新增個人題目 / 查看空狀態'}</button>
+          ${boatBtn}
           <button onclick="App.openSubjectNotes('${isl.subjectId}')" class="w-full py-2 rounded-2xl bg-white text-[#1f4550] text-xs font-bold border border-slate-200 hover:bg-slate-50">📘 筆記與重點翻卡</button>`;
       } else {
         const totals = DB.getTotals();
@@ -1281,6 +1557,109 @@ export const App = {
     AudioFX.play(pickedIdx === answerIdx ? 'ok' : 'err');
     const exp = document.getElementById(expId);
     if (exp) exp.classList.remove('hidden');
+  },
+
+  /* ========== 🧬 藥理學受體分類小船（獨立不計分） ========== */
+  openReceptorBoat(topicId = null) {
+    if (topicId) this._receptorActive = topicId;
+    const topic = RECEPTOR_TOPICS.find(t => t.id === this._receptorActive) || RECEPTOR_TOPICS[0];
+    this._receptorActive = topic.id;
+    const qs = RECEPTOR_QUESTIONS.filter(q => q.topicId === topic.id);
+
+    const pills = RECEPTOR_TOPICS.map(t => {
+      const cnt = RECEPTOR_QUESTIONS.filter(q => q.topicId === t.id).length;
+      const active = t.id === topic.id;
+      return `<button onclick="App.openReceptorBoat('${t.id}')" class="px-2.5 py-1.5 rounded-full text-[11px] font-bold border transition ${active ? 'bg-[#6E8296] text-white border-[#6E8296]' : 'bg-white text-slate-600 border-slate-200 hover:border-[#6E8296]'}">${escapeHtml(t.num)} ${escapeHtml(t.badge)} (${cnt})</button>`;
+    }).join('');
+
+    const notesHtml = topic.keyNotes?.length ? `
+      <div class="mb-4 rounded-2xl border border-[#E5D49B] bg-[#FBF6E6] overflow-hidden text-xs">
+        <button onclick="App._receptorNotesOpen=!App._receptorNotesOpen;App.openReceptorBoat()" class="w-full px-4 py-2.5 flex items-center justify-between font-bold text-[#6B551A]">
+          <span>★ 重點速記（${escapeHtml(topic.title)}）</span>
+          <span>${this._receptorNotesOpen ? '收起 ▲' : '展開 ▼'}</span>
+        </button>
+        ${this._receptorNotesOpen ? `<ul class="px-5 pb-3 pt-1 space-y-1 text-[#4A3D17] list-disc border-t border-dashed border-[#E5D49B]">${topic.keyNotes.map(n => `<li>${escapeHtml(n)}</li>`).join('')}</ul>` : ''}
+      </div>` : '';
+
+    const answeredCnt = qs.filter(q => this._receptorAns[q.id]).length;
+    const correctCnt = qs.filter(q => this._receptorAns[q.id] && q.answer.includes(this._receptorAns[q.id])).length;
+
+    const cardsHtml = qs.map((q, idx) => {
+      const chosen = this._receptorAns[q.id];
+      const isAnswered = !!chosen;
+      const isCorrect = isAnswered && q.answer.includes(chosen);
+      const ansLabel = q.answer.join(' / ');
+      const optsHtml = ['A', 'B', 'C', 'D'].map(letter => {
+        let cls = 'bg-[#FAF9F6] border-slate-200 hover:border-[#6E8296] text-slate-800';
+        if (isAnswered) {
+          if (q.answer.includes(letter)) cls = 'bg-emerald-50 border-emerald-500 text-emerald-900 font-bold';
+          else if (chosen === letter && !isCorrect) cls = 'bg-rose-50 border-rose-400 text-rose-900 font-bold';
+          else cls = 'bg-[#FAF9F6] border-slate-200 opacity-60';
+        }
+        return `<button ${isAnswered ? 'disabled' : ''} onclick="App.answerReceptor('${q.id}','${letter}')" class="w-full text-left p-2.5 rounded-xl border transition text-xs"><span class="font-bold text-[#4F6377] mr-1.5">(${letter})</span>${escapeHtml(q.options[letter] || '')}</button>`;
+      }).join('');
+
+      const fbHtml = isAnswered ? `
+        <div class="mt-3 rounded-xl overflow-hidden border border-slate-200 text-xs">
+          <div class="px-3.5 py-2 font-bold ${isCorrect ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}">
+            ${isCorrect ? '✔ 答對了！' : '✘ 答錯了！'} 正確答案：(${escapeHtml(ansLabel)})
+          </div>
+          <div class="px-3.5 py-2.5 bg-[#FCFBF8] text-slate-700 leading-relaxed">
+            <b class="text-[#4F6377]">解析：</b>${escapeHtml(q.explanation)}
+          </div>
+        </div>` : '';
+
+      return `
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 mb-3 text-xs">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <div class="flex items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded bg-[#E9EEF2] text-[#4F6377] font-bold">Q${q.origNum ?? (idx + 1)}</span>
+              <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px]">${escapeHtml(q.year)}</span>
+              ${q.answer.length > 1 ? '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">雙答皆對</span>' : ''}
+            </div>
+            ${isAnswered ? `<button onclick="delete App._receptorAns['${q.id}'];App.openReceptorBoat()" class="text-[10px] text-slate-500 underline">重作此題</button>` : ''}
+          </div>
+          <div class="font-bold text-sm text-slate-800 mb-3 leading-relaxed">${escapeHtml(q.stem)}</div>
+          <div class="space-y-1.5">${optsHtml}</div>
+          ${fbHtml}
+          <textarea oninput="App.saveReceptorNote('${q.id}', this.value)" placeholder="寫下你的筆記（自動儲存）…" rows="1" class="mt-2.5 w-full p-2 rounded-lg border border-slate-200 bg-[#FAF9F6] text-[11px] focus:outline-none focus:border-[#6E8296]">${escapeHtml(this._receptorNotes[q.id] || '')}</textarea>
+        </div>`;
+    }).join('');
+
+    this.openModal(
+      '🧬 藥理受體分類小船（Ch.11 心血管）',
+      `停泊於藥理學島旁｜${topic.num} ${topic.title}｜進度 ${answeredCnt}/${qs.length}（答對 ${correctCnt}）`,
+      `
+        <div class="flex flex-wrap gap-1.5 mb-3">${pills}</div>
+        <div class="flex items-center justify-between flex-wrap gap-2 mb-3 text-[11px] text-slate-500">
+          <span>代表藥物：<b class="text-slate-700">${escapeHtml(topic.drugs)}</b></span>
+          <button onclick="App.resetReceptorTopic('${topic.id}')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50">重設本主題作答</button>
+        </div>
+        ${notesHtml}
+        <div>${cardsHtml}</div>
+      `
+    );
+  },
+
+  answerReceptor(qId, letter) {
+    const q = RECEPTOR_QUESTIONS.find(x => x.id === qId);
+    if (!q) return;
+    this._receptorAns[qId] = letter;
+    AudioFX.play(q.answer.includes(letter) ? 'ok' : 'err');
+    this.openReceptorBoat();
+  },
+
+  resetReceptorTopic(topicId) {
+    RECEPTOR_QUESTIONS.filter(q => q.topicId === topicId).forEach(q => delete this._receptorAns[q.id]);
+    this.openReceptorBoat();
+    this.toast('已重設本受體主題作答');
+  },
+
+  saveReceptorNote(qId, val) {
+    this._receptorNotes[qId] = val;
+    try {
+      localStorage.setItem(RECEPTOR_NOTES_KEY, JSON.stringify(this._receptorNotes));
+    } catch (e) {}
   },
 
   confirmReset() {
