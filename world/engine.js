@@ -862,8 +862,12 @@ export const World3D = {
     art.beam = beam;
     this.islandGroups.plaza.group.add(L);
 
+    const boatHitGeo = new THREE.CylinderGeometry(1.4, 1.4, 2.8, 8);
+    const boatHitMat = new THREE.MeshBasicMaterial({ visible: false });
+
     [[8, 0.09, 0xfffaf0], [9.8, -0.07, 0xff8a70], [46, 0.018, 0xffd66b], [50, -0.015, 0xffffff]].forEach(([r, v, col], i) => {
       const b = new THREE.Group();
+      const boatKey = `boat-${i}`;
       const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.3, 0.45, 6), this._mat(0xb5713f));
       hull.scale.z = 2;
       hull.position.y = 0.2;
@@ -880,8 +884,16 @@ export const World3D = {
       wake.scale.set(2.2, 0.7, 1);
       wake.position.set(0, 0.06, -2.8);
       b.add(wake);
+
+      // 擴大點擊感應區，讓小船在 3D 海面上更容易點到
+      const hit = new THREE.Mesh(boatHitGeo, boatHitMat);
+      hit.position.set(0, 1.1, 0);
+      hit.userData = { action: 'elective-boat', boatId: boatKey };
+      b.add(hit);
+      this.pickTargets.push(hit);
+
       S.add(b);
-      art.boats.push({ o: b, r, v, a: i * 1.9 });
+      art.boats.push({ id: boatKey, o: b, r, v, a: i * 1.9 });
     });
 
     const wg = new THREE.BoxGeometry(0.8, 0.04, 0.24);
@@ -1061,8 +1073,14 @@ export const World3D = {
     this.transitioning = true;
   },
 
+  _getPickKey(ud) {
+    if (!ud) return null;
+    if (ud.action === 'elective-boat') return ud.boatId || 'boat';
+    return ud.islandId || null;
+  },
+
   bindEvents() {
-    const { App } = _deps;
+    const { App, AudioFX } = _deps;
     let downX = 0;
     let downY = 0;
     const dom = this.renderer.domElement;
@@ -1073,8 +1091,8 @@ export const World3D = {
       this.mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       this.mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       this.raycaster.setFromCamera(this.mouse, this.camera);
-      const hits = this.raycaster.intersectObjects(this.pickTargets);
-      const newId = hits.length > 0 ? hits[0].object.userData.islandId : null;
+      const hits = this.raycaster.intersectObjects(this.pickTargets, false);
+      const newId = hits.length > 0 ? this._getPickKey(hits[0].object.userData) : null;
       if (newId !== this.hoveredId) {
         this.hoveredId = newId;
         dom.style.cursor = newId ? 'pointer' : 'grab';
@@ -1086,9 +1104,20 @@ export const World3D = {
       this.mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       this.mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       this.raycaster.setFromCamera(this.mouse, this.camera);
-      const hits = this.raycaster.intersectObjects(this.pickTargets);
-      if (hits.length > 0) App.selectIsland(hits[0].object.userData.islandId);
-      else App.closeInfoCard();
+      const hits = this.raycaster.intersectObjects(this.pickTargets, false);
+      if (hits.length > 0) {
+        const ud = hits[0].object.userData || {};
+        if (ud.action === 'elective-boat') {
+          AudioFX?.play?.('click');
+          App.openElectiveBoat();
+          return;
+        }
+        if (ud.islandId) {
+          App.selectIsland(ud.islandId);
+          return;
+        }
+      }
+      App.closeInfoCard();
     });
   },
 
@@ -1137,6 +1166,8 @@ export const World3D = {
       const a = b.a + t * b.v;
       b.o.position.set(Math.cos(a) * b.r, Math.sin(t * 2 + b.a) * 0.06, Math.sin(a) * b.r);
       b.o.rotation.set(0, -a + (b.v < 0 ? PI : 0), Math.sin(t * 1.5 + b.a) * 0.06);
+      const boatScale = this.hoveredId === b.id ? 1.18 : 1.0;
+      b.o.scale.lerp(new THREE.Vector3(boatScale, boatScale, boatScale), 0.14);
     });
     art.gulls.forEach(q => {
       const a = t * 0.35 + q.i * 1.7;
