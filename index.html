@@ -92,6 +92,9 @@
 
     <!-- Right Actions -->
     <div class="flex items-center gap-1.5 pointer-events-auto">
+      <button onclick="App.openElectiveBoat()" class="rounded-xl px-2.5 py-2 text-xs font-extrabold bg-[#E9BF65] text-slate-900 hover:brightness-105 transition flex items-center gap-1 shadow" title="段考練習小船（不計分）">
+        <span>⛵</span><span class="hidden sm:inline">段考小船</span>
+      </button>
       <button onclick="App.resetOverview()" class="glass rounded-xl px-2.5 py-2 text-xs font-semibold text-[#1f4550] hover:bg-white transition flex items-center gap-1" title="全景視角">
         <span>🗺️</span><span class="hidden sm:inline">全景</span>
       </button>
@@ -182,7 +185,4 @@
   <!-- ES Module 入口 -->
   <script type="module" src="./features/app.js"></script>
 </body>
-  <button onclick="App.openElectiveBoat()" class="px-3 py-1.5 rounded-xl bg-[#E9BF65] text-slate-900 text-xs font-extrabold shadow">
-  ⛵ 段考小船
-</button>
 </html>
