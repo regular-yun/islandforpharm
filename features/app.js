@@ -4,6 +4,7 @@ import { World3D } from '../world/engine.js';
 
 const DB_KEY_V1 = 'pharmacy_island_3d_db_v1';
 const DB_KEY_V2 = 'pharmacy_archipelago_db_v2';
+const LIBRARY_VAULT_URL = 'https://drive.google.com/drive/folders/15Q5e21vBvY5PXb6f2FgerIgzdDvHVvJC?usp=drive_link';
 
 function todayStr() {
   const d = new Date();
@@ -889,6 +890,16 @@ export const App = {
       Object.entries(SUBJECT_LABELS).map(([k, v]) => `<option value="${k}" ${subj === k ? 'selected' : ''}>${escapeHtml(v)}</option>`).join('');
 
     this.openModal('📚 藥學知識百科島', '即時搜尋筆記與重點翻卡｜含封存 legacy-law', `
+      <div class="bg-white rounded-2xl p-4 border border-[#79A9D6]/50 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="text-xs">
+          <div class="font-extrabold text-sm text-[#1f4550]">🏛️ 藥學島圖書館藏室</div>
+          <div class="text-slate-600 mt-0.5">雲端講義、PDF 與參考資料集中區，點開後可依資料夾自行瀏覽與下載。</div>
+        </div>
+        <a href="${escapeHtml(LIBRARY_VAULT_URL)}" target="_blank" rel="noopener noreferrer"
+           class="px-4 py-2.5 rounded-xl bg-[#397F91] text-white text-xs font-bold text-center shrink-0 hover:opacity-95">
+          開啟雲端藏室 ↗
+        </a>
+      </div>
       <div class="flex flex-col sm:flex-row gap-2 mb-4">
         <input id="enc-kw" type="text" value="${escapeHtml(keyword)}" placeholder="搜尋名詞、口訣、藥物…" oninput="App._encKeyword=this.value;App.renderEncyclopediaList()" class="flex-1 p-2.5 rounded-xl border border-slate-200 text-xs bg-white" />
         <select id="enc-subj" onchange="App._encSubj=this.value;App.renderEncyclopediaList()" class="p-2.5 rounded-xl border border-slate-200 text-xs bg-white">${subjOpts}</select>
