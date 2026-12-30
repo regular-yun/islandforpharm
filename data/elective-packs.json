@@ -1,0 +1,23 @@
+{
+  "updatedAt": "2026-12-30",
+  "courses": [
+    { "id": "midterm-115-1-pk", "label": "115-1 臨床藥動段考" },
+    { "id": "elective-tcm-lab", "label": "選修中藥炮製" }
+  ],
+  "questions": [
+    {
+      "id": "el-pk-001",
+      "courseId": "midterm-115-1-pk",
+      "source": "NotebookLM：第3章講義.pdf",
+      "stem": "這裡放題目內容，例如：下列何者為一級排除動力學的半衰期公式？",
+      "options": [
+        "A. 0.693 / k",
+        "B. k / 0.693",
+        "C. Vd × k",
+        "D. CL / Vd"
+      ],
+      "answer": 0,
+      "explanation": "這裡放解析：一級動力學半衰期 t1/2 = 0.693 / k。（A=0、B=1、C=2、D=3）"
+    }
+  ]
+}
