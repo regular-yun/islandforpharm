@@ -5,16 +5,71 @@
     { "id": "elective-tcm-lab", "label": "選修中藥炮製" }
   ],
   "questions": [
-    {
-      "id": "el-pk-001",
-      "courseId": "midterm-115-1-pk",
-      "source": "NotebookLM：第3章講義.pdf",
-      "stem": "這裡放題目內容，例如：下列何者為一級排除動力學的半衰期公式？",
-      "options": [
-        "A. 0.693 / k",
-        "B. k / 0.693",
-        "C. Vd × k",
-        "D. CL / Vd"
+   _electiveData: null,
+  _electiveCourse: 'all',
+
+  async openElectiveBoat(courseId = 'all') {
+    this._electiveCourse = courseId;
+    if (!this._electiveData) {
+      try {
+        const res = await fetch('./data/elective-packs.json', { cache: 'no-store' });
+        if (!res.ok) throw new Error('讀取失敗');
+        this._electiveData = await res.json();
+      } catch (e) {
+        this.openModal('⛵ 段考練習小船', '題包載入失敗', `
+          <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+            找不到 <b>data/elective-packs.json</b>，或 JSON 格式有誤（例如多了一個逗號）。
+          </div>
+        `);
+        return;
+      }
+    }
+    this.renderElectiveList();
+  },
+
+  renderElectiveList() {
+    const data = this._electiveData;
+    const active = this._electiveCourse;
+    const courses = data.courses || [];
+    const qs = (data.questions || []).filter(q => active === 'all' || q.courseId === active);
+
+    const pills = [
+      `<button onclick="App.openElectiveBoat('all')" class="px-3 py-1.5 rounded-full text-xs font-bold border ${active === 'all' ? 'bg-[#397F91] text-white border-[#397F91]' : 'bg-white text-slate-600 border-slate-200'}">全部 (${data.questions.length})</button>`,
+      ...courses.map(c => {
+        const cnt = data.questions.filter(q => q.courseId === c.id).length;
+        return `<button onclick="App.openElectiveBoat('${escapeHtml(c.id)}')" class="px-3 py-1.5 rounded-full text-xs font-bold border ${active === c.id ? 'bg-[#397F91] text-white border-[#397F91]' : 'bg-white text-slate-600 border-slate-200'}">${escapeHtml(c.label)} (${cnt})</button>`;
+      })
+    ].join('');
+
+    const cards = qs.map((q, idx) => `
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 mb-3 text-xs">
+        <div class="text-[10px] text-slate-400 mb-1">來源：${escapeHtml(q.source || 'NotebookLM')}</div>
+        <div class="font-bold text-sm text-slate-800 mb-3">${idx + 1}. ${escapeHtml(q.stem)}</div>
+        <div class="space-y-1.5">
+          ${(q.options || []).map((opt, oi) => `
+            <button onclick="App.checkElectiveAns(this, ${oi === q.answer}, 'el-exp-${idx}')" class="w-full text-left p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 transition">
+              ${escapeHtml(opt)}
+            </button>
+          `).join('')}
+        </div>
+        <div id="el-exp-${idx}" class="hidden mt-3 p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 leading-relaxed">
+          <b>解析：</b>${escapeHtml(q.explanation || '尚未提供解析')}
+        </div>
+      </div>
+    `).join('') || '<div class="text-xs text-slate-500 p-4 text-center">這個科目目前還沒有題目。</div>';
+
+    this.openModal('⛵ 段考練習小船（不計分）', `最後更新：${escapeHtml(data.updatedAt || '未知')}｜共 ${qs.length} 題`, `
+      <div class="flex flex-wrap gap-1.5 mb-4">${pills}</div>
+      <div>${cards}</div>
+    `);
+  },
+
+  checkElectiveAns(btn, isCorrect, expId) {
+    btn.classList.remove('border-slate-200', 'hover:bg-slate-50');
+    btn.classList.add(isCorrect ? 'bg-emerald-50' : 'bg-rose-50', isCorrect ? 'border-emerald-500' : 'border-rose-400', 'font-bold');
+    const exp = document.getElementById(expId);
+    if (exp) exp.classList.remove('hidden');
+  }
       ],
       "answer": 0,
       "explanation": "這裡放解析：一級動力學半衰期 t1/2 = 0.693 / k。（A=0、B=1、C=2、D=3）"
