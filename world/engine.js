@@ -35,6 +35,7 @@ export const World3D = {
     dimUniform: { value: 1 },
     sway: [],
     boats: [],
+    receptorBoat: null,
     gulls: [],
     cache: {},
     glowMat: null,
@@ -885,7 +886,6 @@ export const World3D = {
       wake.position.set(0, 0.06, -2.8);
       b.add(wake);
 
-      // 擴大點擊感應區，讓小船在 3D 海面上更容易點到
       const hit = new THREE.Mesh(boatHitGeo, boatHitMat);
       hit.position.set(0, 1.1, 0);
       hit.userData = { action: 'elective-boat', boatId: boatKey };
@@ -895,6 +895,38 @@ export const World3D = {
       S.add(b);
       art.boats.push({ id: boatKey, o: b, r, v, a: i * 1.9 });
     });
+
+    // 🧬 藥理學島旁的專屬停泊小船（固定停在藥理學島側邊，不亂飄、好點擊）
+    const rb = new THREE.Group();
+    rb.position.set(-31.8, 0, -8.8);
+    const rHull = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.42, 0.55, 6), this._mat(0x4F6377));
+    rHull.scale.z = 2.15;
+    rHull.position.y = 0.25;
+    rb.add(rHull);
+    const rDeck = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.12, 1.65), this._mat(0xE9EEF2));
+    rDeck.position.y = 0.55;
+    rb.add(rDeck);
+    const rMast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.35, 6), this._mat(0x6b4a32));
+    rMast.position.y = 1.65;
+    rb.add(rMast);
+    const rSail = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.0, 3), this._mat(0xA99AD1));
+    rSail.scale.x = 0.12;
+    rSail.position.set(0, 1.85, -0.4);
+    rb.add(rSail);
+    const rRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.15, 1.45, 24),
+      new THREE.MeshBasicMaterial({ color: 0xA99AD1, transparent: true, opacity: 0.42, side: THREE.DoubleSide })
+    );
+    rRing.rotation.x = -PI / 2;
+    rRing.position.y = 0.05;
+    rb.add(rRing);
+    const rHit = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 3.2, 8), boatHitMat);
+    rHit.position.y = 1.2;
+    rHit.userData = { action: 'receptor-boat', boatId: 'receptor-boat' };
+    rb.add(rHit);
+    this.pickTargets.push(rHit);
+    S.add(rb);
+    art.receptorBoat = rb;
 
     const wg = new THREE.BoxGeometry(0.8, 0.04, 0.24);
     wg.translate(0.4, 0, 0);
@@ -1025,6 +1057,15 @@ export const World3D = {
       layer.appendChild(el);
       this.labels.push({ el, pos: new THREE.Vector3(isl.position.x, isl.size > 4 ? 4.8 : 4.2, isl.position.z), type: 'island', isl });
     });
+    // 受體小船 3D 標籤
+    const rEl = document.createElement('div');
+    rEl.className = 'island-label';
+    rEl.style.borderColor = '#A99AD1';
+    rEl.innerHTML = `<div class="font-bold">🧬 受體小船</div><div class="text-[9px] text-slate-600">Ch.11・75題</div>`;
+    rEl.onclick = (e) => { e.stopPropagation(); App.openReceptorBoat(); };
+    layer.appendChild(rEl);
+    this.labels.push({ el: rEl, pos: new THREE.Vector3(-31.8, 3.6, -8.8), type: 'boat' });
+
     this.refreshLabelsText();
   },
 
@@ -1075,6 +1116,7 @@ export const World3D = {
 
   _getPickKey(ud) {
     if (!ud) return null;
+    if (ud.action === 'receptor-boat') return 'receptor-boat';
     if (ud.action === 'elective-boat') return ud.boatId || 'boat';
     return ud.islandId || null;
   },
@@ -1107,6 +1149,11 @@ export const World3D = {
       const hits = this.raycaster.intersectObjects(this.pickTargets, false);
       if (hits.length > 0) {
         const ud = hits[0].object.userData || {};
+        if (ud.action === 'receptor-boat') {
+          AudioFX?.play?.('click');
+          App.openReceptorBoat();
+          return;
+        }
         if (ud.action === 'elective-boat') {
           AudioFX?.play?.('click');
           App.openElectiveBoat();
@@ -1169,6 +1216,13 @@ export const World3D = {
       const boatScale = this.hoveredId === b.id ? 1.18 : 1.0;
       b.o.scale.lerp(new THREE.Vector3(boatScale, boatScale, boatScale), 0.14);
     });
+    if (art.receptorBoat) {
+      art.receptorBoat.position.y = Math.sin(t * 1.8) * 0.09;
+      art.receptorBoat.rotation.z = Math.sin(t * 1.3) * 0.05;
+      art.receptorBoat.rotation.y = Math.PI * 0.35 + Math.sin(t * 0.6) * 0.04;
+      const rs = this.hoveredId === 'receptor-boat' ? 1.18 : 1.0;
+      art.receptorBoat.scale.lerp(new THREE.Vector3(rs, rs, rs), 0.14);
+    }
     art.gulls.forEach(q => {
       const a = t * 0.35 + q.i * 1.7;
       const r = 5 + (q.i % 3) * 1.5;
