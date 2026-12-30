@@ -1210,7 +1210,7 @@ export const App = {
     if (!this._electiveData) {
       try {
         const res = await fetch('./data/elective-packs.json', { cache: 'no-store' });
-        if (!res.ok) throw new Error('讀取失敗');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         this._electiveData = await res.json();
       } catch (e) {
         this.openModal('⛵ 段考練習小船', '題包載入失敗', `
@@ -1228,23 +1228,24 @@ export const App = {
     const data = this._electiveData;
     const active = this._electiveCourse;
     const courses = data.courses || [];
-    const qs = (data.questions || []).filter(q => active === 'all' || q.courseId === active);
+    const allQ = data.questions || [];
+    const qs = allQ.filter(q => active === 'all' || q.courseId === active);
 
     const pills = [
-      `<button onclick="App.openElectiveBoat('all')" class="px-3 py-1.5 rounded-full text-xs font-bold border ${active === 'all' ? 'bg-[#397F91] text-white border-[#397F91]' : 'bg-white text-slate-600 border-slate-200'}">全部 (${data.questions.length})</button>`,
+      `<button onclick="App.openElectiveBoat('all')" class="px-3 py-1.5 rounded-full text-xs font-bold border ${active === 'all' ? 'bg-[#397F91] text-white border-[#397F91]' : 'bg-white text-slate-600 border-slate-200'}">全部 (${allQ.length})</button>`,
       ...courses.map(c => {
-        const cnt = data.questions.filter(q => q.courseId === c.id).length;
+        const cnt = allQ.filter(q => q.courseId === c.id).length;
         return `<button onclick="App.openElectiveBoat('${escapeHtml(c.id)}')" class="px-3 py-1.5 rounded-full text-xs font-bold border ${active === c.id ? 'bg-[#397F91] text-white border-[#397F91]' : 'bg-white text-slate-600 border-slate-200'}">${escapeHtml(c.label)} (${cnt})</button>`;
       })
     ].join('');
 
     const cards = qs.map((q, idx) => `
-      <div class="bg-white rounded-2xl p-4 border border-slate-200 mb-3 text-xs">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 mb-3 text-xs" data-el-card="${idx}">
         <div class="text-[10px] text-slate-400 mb-1">來源：${escapeHtml(q.source || 'NotebookLM')}</div>
         <div class="font-bold text-sm text-slate-800 mb-3">${idx + 1}. ${escapeHtml(q.stem)}</div>
         <div class="space-y-1.5">
           ${(q.options || []).map((opt, oi) => `
-            <button onclick="App.checkElectiveAns(this, ${oi === q.answer}, 'el-exp-${idx}')" class="w-full text-left p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 transition">
+            <button data-oi="${oi}" onclick="App.checkElectiveAns(this, ${idx}, ${oi}, ${q.answer}, 'el-exp-${idx}')" class="w-full text-left p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 transition">
               ${escapeHtml(opt)}
             </button>
           `).join('')}
@@ -1261,9 +1262,23 @@ export const App = {
     `);
   },
 
-  checkElectiveAns(btn, isCorrect, expId) {
-    btn.classList.remove('border-slate-200', 'hover:bg-slate-50');
-    btn.classList.add(isCorrect ? 'bg-emerald-50' : 'bg-rose-50', isCorrect ? 'border-emerald-500' : 'border-rose-400', 'font-bold');
+  checkElectiveAns(btn, cardIdx, pickedIdx, answerIdx, expId) {
+    const card = btn.closest(`[data-el-card="${cardIdx}"]`);
+    if (!card) return;
+    const buttons = card.querySelectorAll('button[data-oi]');
+    buttons.forEach(b => {
+      b.disabled = true;
+      b.classList.remove('hover:bg-slate-50', 'border-slate-200');
+      const oi = Number(b.dataset.oi);
+      if (oi === answerIdx) {
+        b.classList.add('bg-emerald-50', 'border-emerald-500', 'text-emerald-900', 'font-bold');
+      } else if (oi === pickedIdx) {
+        b.classList.add('bg-rose-50', 'border-rose-400', 'text-rose-900', 'font-bold');
+      } else {
+        b.classList.add('border-slate-200', 'opacity-60');
+      }
+    });
+    AudioFX.play(pickedIdx === answerIdx ? 'ok' : 'err');
     const exp = document.getElementById(expId);
     if (exp) exp.classList.remove('hidden');
   },
